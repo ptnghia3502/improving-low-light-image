@@ -27,6 +27,10 @@ Mở [http://127.0.0.1:5000](http://127.0.0.1:5000) trên trình duyệt. `app.p
 
 Ảnh được tải lên qua `/api/enhance`, xử lý trong bộ nhớ và không lưu vào máy chủ. Kích thước upload tối đa là 16 MB; ảnh tối đa 12 megapixel.
 
+## Phóng to và di chuyển ảnh
+
+Dùng nút `+`/`−` hoặc cuộn chuột trên ảnh để phóng to/thu nhỏ. Khi đã zoom, kéo ảnh để xem vùng khác; thao tác pan được đồng bộ giữa ảnh gốc và kết quả. Nút **Đặt lại** đưa ảnh về khung nhìn ban đầu.
+
 ## Cấu trúc source
 
 ```text
