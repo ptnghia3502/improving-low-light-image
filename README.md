@@ -12,7 +12,7 @@
 Đặt source và ảnh đầu vào theo cấu trúc tương tự:
 
 ```text
-.dsp-final/
+.improving-low-light-image/
 ├── images/
 │   ├── test01.jpg
 │   └── test02.jpg
