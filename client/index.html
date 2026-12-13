@@ -1,79 +1,82 @@
 <!doctype html>
 <html lang="vi">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Low-Light Image Enhancer</title>
-    <link rel="stylesheet" href="/client/styles.css">
-    <script src="/client/app.js" defer></script>
-  </head>
-  <body>
-    <main class="page">
-      <header class="page-header">
-        <p class="eyebrow">XỬ LÝ ẢNH · DSP</p>
-        <h1>Cải thiện ảnh thiếu sáng</h1>
-        <p class="intro">Tải ảnh lên, chọn cách xử lý và so sánh kết quả trước – sau.</p>
-      </header>
 
-      <section class="workspace" aria-label="Công cụ cải thiện ảnh">
-        <form id="enhance-form" class="controls">
-          <label class="upload-zone" id="upload-zone" for="image-input">
-            <span class="upload-icon" aria-hidden="true">↑</span>
-            <strong>Kéo thả ảnh vào đây</strong>
-            <span>hoặc nhấn để chọn ảnh · JPG, PNG, WEBP · tối đa 16 MB</span>
-            <input id="image-input" name="image" type="file" accept="image/*">
-          </label>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Low-Light Image Enhancer</title>
+  <link rel="stylesheet" href="/client/styles.css">
+  <script src="/client/app.js" defer></script>
+</head>
 
-          <label class="mode-label" for="mode-select">Phương pháp cải thiện</label>
-          <select id="mode-select" name="mode" disabled>
-            <option value="">Đang tải lựa chọn...</option>
-          </select>
+<body>
+  <main class="page">
+    <header class="page-header">
+      <p class="eyebrow">XỬ LÝ ẢNH · DSP</p>
+      <h1>Cải thiện ảnh thiếu sáng</h1>
+      <p class="intro">Tải ảnh lên, chọn cách xử lý và so sánh kết quả trước – sau.</p>
+    </header>
 
-          <button id="submit-button" type="submit" disabled>
-            Cải thiện ảnh
-          </button>
-          <p id="status" class="status" role="status" aria-live="polite">
-            Chọn ảnh để bắt đầu.
-          </p>
-        </form>
+    <section class="workspace" aria-label="Công cụ cải thiện ảnh">
+      <form id="enhance-form" class="controls">
+        <label class="upload-zone" id="upload-zone" for="image-input">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <strong>Kéo thả ảnh vào đây</strong>
+          <span>hoặc nhấn để chọn ảnh · JPG, PNG, WEBP · tối đa 16 MB</span>
+          <input id="image-input" name="image" type="file" accept="image/*">
+        </label>
 
-        <div class="viewer-toolbar" aria-label="Điều khiển khung ảnh">
-          <span class="zoom-label">Thu phóng</span>
-          <button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button>
-          <output id="zoom-level" aria-live="polite">100%</output>
-          <button id="zoom-in" type="button" aria-label="Phóng to">+</button>
-          <button id="zoom-reset" class="reset-zoom" type="button">Đặt lại</button>
-          <span class="pan-help">Cuộn để zoom · Kéo ảnh để di chuyển</span>
-        </div>
+        <label class="mode-label" for="mode-select">Phương pháp cải thiện</label>
+        <select id="mode-select" name="mode" disabled>
+          <option value="">Đang tải lựa chọn...</option>
+        </select>
 
-        <section class="comparison" aria-label="So sánh ảnh trước và sau">
-          <article class="image-card">
-            <div class="image-heading">
-              <h2>Ảnh gốc</h2>
-              <span id="original-dimensions" class="dimensions"></span>
+        <button id="submit-button" type="submit" disabled>
+          Cải thiện ảnh
+        </button>
+        <p id="status" class="status" role="status" aria-live="polite">
+          Chọn ảnh để bắt đầu.
+        </p>
+      </form>
+
+      <div class="viewer-toolbar" aria-label="Điều khiển khung ảnh">
+        <span class="zoom-label">Thu phóng</span>
+        <button id="zoom-out" type="button" aria-label="Thu nhỏ">−</button>
+        <output id="zoom-level" aria-live="polite">100%</output>
+        <button id="zoom-in" type="button" aria-label="Phóng to">+</button>
+        <button id="zoom-reset" class="reset-zoom" type="button">Đặt lại</button>
+        <span class="pan-help">Cuộn để zoom · Kéo ảnh để di chuyển</span>
+      </div>
+
+      <section class="comparison" aria-label="So sánh ảnh trước và sau">
+        <article class="image-card">
+          <div class="image-heading">
+            <h2>Ảnh gốc</h2>
+            <span id="original-dimensions" class="dimensions"></span>
+          </div>
+          <div class="image-frame" data-image-frame>
+            <div id="original-placeholder" class="placeholder">
+              Ảnh bạn chọn sẽ hiển thị ở đây
             </div>
-            <div class="image-frame" data-image-frame>
-              <div id="original-placeholder" class="placeholder">
-                Ảnh bạn chọn sẽ hiển thị ở đây
-              </div>
-              <img id="original-image" alt="Ảnh gốc" draggable="false" hidden>
+            <img id="original-image" alt="Ảnh gốc" draggable="false" hidden>
+          </div>
+        </article>
+        <article class="image-card">
+          <div class="image-heading">
+            <h2>Kết quả</h2>
+            <span id="result-dimensions" class="dimensions"></span>
+          </div>
+          <div class="image-frame" data-image-frame>
+            <div id="result-placeholder" class="placeholder">
+              Kết quả xử lý sẽ hiển thị ở đây
             </div>
-          </article>
-          <article class="image-card">
-            <div class="image-heading">
-              <h2>Kết quả</h2>
-              <span id="result-dimensions" class="dimensions"></span>
-            </div>
-            <div class="image-frame" data-image-frame>
-              <div id="result-placeholder" class="placeholder">
-                Kết quả xử lý sẽ hiển thị ở đây
-              </div>
-              <img id="result-image" alt="Ảnh sau khi cải thiện" draggable="false" hidden>
-            </div>
-          </article>
-        </section>
+            <img id="result-image" alt="Ảnh sau khi cải thiện" draggable="false" hidden>
+          </div>
+        </article>
       </section>
-      <footer>Ảnh chỉ được xử lý trong phiên hiện tại, không lưu trên máy chủ.</footer>
-    </main>
-  </body>
+    </section>
+    <footer>Ảnh chỉ được xử lý trong phiên hiện tại, không lưu trên máy chủ.</footer>
+  </main>
+</body>
+
 </html>
