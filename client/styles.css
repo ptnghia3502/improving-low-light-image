@@ -1,0 +1,260 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", sans-serif;
+  color: #172033;
+  background: #f3f6fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+select {
+  font: inherit;
+}
+
+.page {
+  width: min(1120px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 48px 0 28px;
+}
+
+.page-header {
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: #5268d8;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: -0.04em;
+}
+
+.intro {
+  margin: 10px 0 0;
+  color: #69758b;
+}
+
+.workspace {
+  padding: 24px;
+  border: 1px solid #e3e8f1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgb(34 51 84 / 7%);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 0.55fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.upload-zone {
+  grid-column: 1 / -1;
+  display: flex;
+  min-height: 150px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed #b9c5df;
+  border-radius: 12px;
+  background: #f9faff;
+  color: #26334b;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.upload-zone:hover,
+.upload-zone.drag-over {
+  border-color: #586fe0;
+  background: #f1f3ff;
+}
+
+.upload-zone span:last-of-type {
+  color: #78849a;
+  font-size: 13px;
+}
+
+.upload-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e9edff;
+  color: #5268d8;
+  font-size: 22px;
+}
+
+#image-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.mode-label {
+  grid-column: 1 / -1;
+  margin-bottom: -6px;
+  color: #48556d;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d6deeb;
+  border-radius: 9px;
+  background: white;
+  color: #26334b;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 9px;
+  background: #5268d8;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: #4359c7;
+}
+
+button:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.status {
+  grid-column: 1 / -1;
+  min-height: 20px;
+  margin: 0;
+  color: #69758b;
+  font-size: 13px;
+}
+
+.status.error {
+  color: #bd3344;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.image-card {
+  min-width: 0;
+}
+
+.image-heading {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.dimensions {
+  color: #8490a4;
+  font-size: 12px;
+}
+
+.image-frame {
+  display: grid;
+  min-height: 280px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid #e4e9f1;
+  border-radius: 11px;
+  background-color: #f5f7fb;
+  background-image: linear-gradient(45deg, #edf0f5 25%, transparent 25%),
+    linear-gradient(-45deg, #edf0f5 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #edf0f5 75%),
+    linear-gradient(-45deg, transparent 75%, #edf0f5 75%);
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-size: 16px 16px;
+}
+
+.image-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.placeholder {
+  padding: 20px;
+  color: #8792a5;
+  font-size: 13px;
+  text-align: center;
+}
+
+footer {
+  padding: 16px 4px 0;
+  color: #8792a5;
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .page {
+    width: min(100% - 24px, 600px);
+    padding-top: 30px;
+  }
+
+  .workspace {
+    padding: 16px;
+  }
+
+  .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .upload-zone,
+  .mode-label,
+  .status {
+    grid-column: 1;
+  }
+
+  .comparison {
+    grid-template-columns: 1fr;
+  }
+
+  .image-frame {
+    min-height: 220px;
+  }
+}
