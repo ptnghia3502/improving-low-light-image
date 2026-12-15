@@ -336,14 +336,49 @@ function renderResearchResults(payload) {
     const content = document.createElement("div");
     content.className = "research-card-content";
     const heading = document.createElement("h3");
-    heading.textContent = result.id;
+    heading.textContent = `${result.id} · ${result.title}`;
+    const description = document.createElement("p");
+    description.className = "config-description";
+    description.textContent = result.description;
     const detectionCount = document.createElement("p");
     detectionCount.innerHTML = `Đối tượng: <strong>${result.detection_count}</strong>`;
     const confidence = document.createElement("p");
     confidence.innerHTML = `Confidence TB: <strong>${result.confidence_mean.toFixed(3)}</strong>`;
     const latency = document.createElement("p");
     latency.innerHTML = `Latency: <strong>${result.end_to_end_ms.toFixed(1)} ms</strong>`;
-    content.append(heading, detectionCount, confidence, latency);
+    const brightness = document.createElement("p");
+    brightness.innerHTML =
+      `Độ sáng TB: <strong>${result.image_statistics.brightness_mean.toFixed(1)}</strong>`;
+    const contrast = document.createElement("p");
+    contrast.innerHTML =
+      `Độ tương phản: <strong>${result.image_statistics.contrast_std.toFixed(1)}</strong>`;
+    content.append(
+      heading,
+      description,
+      detectionCount,
+      confidence,
+      latency,
+      brightness,
+      contrast,
+    );
+
+    const detailList = document.createElement("ol");
+    detailList.className = "config-steps";
+    for (const step of result.steps) {
+      const detailItem = document.createElement("li");
+      detailItem.textContent = step;
+      detailList.append(detailItem);
+    }
+    content.append(detailList);
+
+    const parameters = document.createElement("p");
+    parameters.className = "config-parameters";
+    parameters.textContent =
+      `Tham số: γ=${result.parameters.gamma}, ` +
+      `CLAHE=${result.parameters.clahe_clip_limit}/${result.parameters.clahe_tile_grid.join("×")}, ` +
+      `Median=${result.parameters.denoise_kernel}×${result.parameters.denoise_kernel}, ` +
+      `σ=${result.parameters.unsharp_sigma}, α=${result.parameters.unsharp_amount}`;
+    content.append(parameters);
 
     const histogram = document.createElement("canvas");
     histogram.className = "result-histogram";

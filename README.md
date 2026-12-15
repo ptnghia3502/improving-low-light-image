@@ -26,7 +26,7 @@ py .\app.py
 
 Mở [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-Nút **Cải thiện và chạy thí nghiệm B0–B3** chạy cùng một ảnh qua toàn bộ
+Nút **Thực hiện thí nghiệm B0–B3** chạy cùng một ảnh qua toàn bộ
 pipeline:
 
 - B0: ảnh gốc.
@@ -34,8 +34,9 @@ pipeline:
 - B2: B1 → Median.
 - B3: B2 → Unsharp.
 
-UI hiển thị ảnh trước/sau, ảnh sau từng stage, histogram từng stage và biểu đồ
-số đối tượng, confidence trung bình, latency. Demo theo từng ảnh không tính
+UI hiển thị ảnh trước/sau, histogram và các số liệu của từng cấu hình:
+số đối tượng, confidence trung bình, latency, độ sáng trung bình và độ tương phản.
+Demo theo từng ảnh không tính
 mAP hoặc Recall vì không có ground truth; các chỉ số đó được tính bởi batch
 pipeline từ manifest có annotation.
 

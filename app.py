@@ -34,6 +34,43 @@ STAGE_LABELS = {
     "median_denoise": "Median denoise",
     "unsharp_mask": "Unsharp masking",
 }
+CONFIG_DESCRIPTIONS = {
+    "B0": {
+        "title": "Ảnh gốc",
+        "description": "Không áp dụng tiền xử lý DSP.",
+        "steps": ["Đọc ảnh BGR", "Chuyển trực tiếp sang YOLO"],
+    },
+    "B1": {
+        "title": "Gamma → CLAHE",
+        "description": "Tăng sáng trên kênh Y, sau đó tăng tương phản cục bộ.",
+        "steps": [
+            "Chuyển BGR → YCrCb",
+            "Gamma trên kênh Y",
+            "CLAHE trên kênh Y",
+            "Ghép lại Cr/Cb và chuyển về BGR",
+        ],
+    },
+    "B2": {
+        "title": "B1 → Median",
+        "description": "Bổ sung khử nhiễu Median sau Gamma và CLAHE.",
+        "steps": [
+            "Thực hiện B1",
+            "Median blur trên ảnh RGB/BGR",
+            "Đưa ảnh đã khử nhiễu vào YOLO",
+        ],
+    },
+    "B3": {
+        "title": "B2 → Unsharp",
+        "description": "Bổ sung làm nét để tăng chi tiết biên sau khử nhiễu.",
+        "steps": [
+            "Thực hiện B2",
+            "Gaussian blur để tạo ảnh mờ",
+            "Tính phần dư edge = ảnh - ảnh mờ",
+            "Cộng phần dư theo hệ số amount",
+            "Giới hạn giá trị 0–255 và đưa vào YOLO",
+        ],
+    },
+}
 
 
 def decode_uploaded_image() -> tuple[np.ndarray | None, tuple[dict[str, str], int] | None]:
@@ -125,6 +162,14 @@ def image_histogram(image_bgr: np.ndarray) -> dict[str, list[int]]:
     }
 
 
+def image_statistics(image_bgr: np.ndarray) -> dict[str, float]:
+    gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+    return {
+        "brightness_mean": float(gray.mean()),
+        "contrast_std": float(gray.std()),
+    }
+
+
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
@@ -172,6 +217,27 @@ def run_research_demo():
             results.append(
                 {
                     "id": config_id,
+                    "title": CONFIG_DESCRIPTIONS[config_id]["title"],
+                    "description": CONFIG_DESCRIPTIONS[config_id]["description"],
+                    "steps": CONFIG_DESCRIPTIONS[config_id]["steps"],
+                    "parameters": {
+                        "gamma": experiment_config.pipeline["gamma"],
+                        "clahe_clip_limit": experiment_config.pipeline[
+                            "clahe_clip_limit"
+                        ],
+                        "clahe_tile_grid": experiment_config.pipeline[
+                            "clahe_tile_grid"
+                        ],
+                        "denoise_kernel": experiment_config.pipeline[
+                            "denoise_kernel"
+                        ],
+                        "unsharp_sigma": experiment_config.pipeline[
+                            "unsharp_sigma"
+                        ],
+                        "unsharp_amount": experiment_config.pipeline[
+                            "unsharp_amount"
+                        ],
+                    },
                     "image": encode_image(draw_detections(enhanced, detections)),
                     "stages": [
                         {
@@ -184,6 +250,7 @@ def run_research_demo():
                     ],
                     "detection_count": len(detections),
                     "confidence_mean": confidence_mean,
+                    "image_statistics": image_statistics(enhanced),
                     "preprocessing_ms": preprocessing_ms,
                     "inference_ms": inference_ms,
                     "end_to_end_ms": preprocessing_ms + inference_ms,
