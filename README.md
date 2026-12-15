@@ -1,42 +1,67 @@
 # Low-Light Image Enhancer
 
-Ứng dụng web nhỏ để tải ảnh lên, thử các phương pháp cải thiện ảnh thiếu sáng và so sánh ảnh gốc với kết quả.
+Repository gồm hai luồng:
+
+- **Demo web:** tải ảnh lên và so sánh ảnh trước/sau.
+- **Research pipeline:** sinh dữ liệu thiếu sáng, chạy YOLO pretrained trên B0–B3, đo mAP/Recall/latency và lưu kết quả tái lập.
 
 ## Yêu cầu
 
-- Python 3.9+
-- Các thư viện trong `requirements.txt`
+- Python 3.10+
+- Demo và nghiên cứu: `requirements.txt`
 
-## Cài đặt và chạy
+## Cài đặt
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 py -m pip install -r requirements.txt
+```
+
+## Chạy demo web
+
+```powershell
 py .\app.py
 ```
 
-Mở [http://127.0.0.1:5000](http://127.0.0.1:5000) trên trình duyệt. `app.py` là điểm chạy ứng dụng; Flask phục vụ giao diện và API xử lý ảnh.
+Mở [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-## Chọn phương pháp
+Nút **Cải thiện và chạy thí nghiệm B0–B3** chạy cùng một ảnh qua toàn bộ
+pipeline:
 
-- **Làm sáng (Gamma):** tăng độ sáng trên kênh độ chói, hạn chế biến đổi màu.
-- **Tăng tương phản cục bộ (CLAHE):** làm rõ chi tiết ở từng vùng ảnh.
-- **Làm sáng + tăng tương phản:** chạy Gamma rồi CLAHE.
-- **Toàn bộ pipeline:** Gamma → CLAHE → khử nhiễu Bilateral → Unsharp Masking.
+- B0: ảnh gốc.
+- B1: Gamma → CLAHE.
+- B2: B1 → Median.
+- B3: B2 → Unsharp.
 
-Ảnh được tải lên qua `/api/enhance`, xử lý trong bộ nhớ và không lưu vào máy chủ. Kích thước upload tối đa là 16 MB; ảnh tối đa 12 megapixel.
+UI hiển thị ảnh trước/sau, ảnh sau từng stage, histogram từng stage và biểu đồ
+số đối tượng, confidence trung bình, latency. Demo theo từng ảnh không tính
+mAP hoặc Recall vì không có ground truth; các chỉ số đó được tính bởi batch
+pipeline từ manifest có annotation.
+
+Ảnh upload tối đa 16 MB và 12 megapixel; xử lý trong bộ nhớ và không lưu trên máy chủ.
 
 ## Cấu trúc source
 
 ```text
-├── app.py                 # Điểm chạy Flask và API
+├── app.py                 # Demo Flask
+├── configs/
+│   └── experiment.json    # Cấu hình thí nghiệm khóa
 ├── core/
-│   ├── __init__.py
-│   └── enhancers.py       # Các lớp tăng sáng, tương phản, khử nhiễu và làm nét
+│   ├── benchmark.py       # Median/p95 latency
+│   ├── config.py          # Load cấu hình
+│   ├── datasets.py        # Split không rò rỉ
+│   ├── detection.py       # YOLO adapter
+│   ├── enhancers.py       # DSP và B0-B3
+│   ├── evaluation.py      # mAP/Recall
+│   ├── exdark.py          # Loader VOC ExDark
+│   ├── experiment.py      # Runner thí nghiệm
+│   └── simulation.py      # Poisson-Gaussian
 ├── client/
-│   ├── index.html         # Giao diện tải ảnh và so sánh trước/sau
-│   ├── app.js             # Upload ảnh và gọi API
+│   ├── index.html
+│   ├── app.js
 │   └── styles.css
-└── requirements.txt
+└── requirements*.txt
 ```
+
+`results/`, checkpoint YOLO và model artifact được bỏ qua Git.

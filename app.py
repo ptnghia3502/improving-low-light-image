@@ -1,11 +1,18 @@
 import base64
 from pathlib import Path
+from time import perf_counter
 
 import cv2
 import numpy as np
 from flask import Flask, jsonify, request, send_from_directory
 
-from core import ImageProcessor
+from core import (
+    PipelineConfig,
+    UltralyticsDetector,
+    build_experiment_pipelines,
+    load_experiment_config,
+)
+from core.yolo_dataset import COCO_CATEGORY_IDS, COCO_NAMES
 
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -18,7 +25,104 @@ app = Flask(
 )
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 
-image_processor = ImageProcessor()
+experiment_config = load_experiment_config(ROOT_DIR / "configs" / "experiment.json")
+research_detector = None
+STAGE_LABELS = {
+    "B0": "B0 · Ảnh gốc",
+    "gamma": "Gamma",
+    "clahe_y": "CLAHE trên Y",
+    "median_denoise": "Median denoise",
+    "unsharp_mask": "Unsharp masking",
+}
+
+
+def decode_uploaded_image() -> tuple[np.ndarray | None, tuple[dict[str, str], int] | None]:
+    uploaded_file = request.files.get("image")
+    if uploaded_file is None or not uploaded_file.filename:
+        return None, ({"error": "Vui lòng chọn một ảnh để tải lên."}, 400)
+
+    encoded_image = uploaded_file.read()
+    if not encoded_image:
+        return None, ({"error": "Tệp ảnh đang trống."}, 400)
+
+    image_bgr = cv2.imdecode(
+        np.frombuffer(encoded_image, dtype=np.uint8),
+        cv2.IMREAD_COLOR,
+    )
+    if image_bgr is None:
+        return None, ({"error": "Tệp tải lên không phải ảnh được hỗ trợ."}, 400)
+
+    height, width = image_bgr.shape[:2]
+    if height * width > MAX_IMAGE_PIXELS:
+        return None, ({"error": "Ảnh quá lớn. Giới hạn tối đa là 12 megapixel."}, 413)
+    return image_bgr, None
+
+
+def encode_image(image_bgr: np.ndarray) -> str:
+    success, output_buffer = cv2.imencode(
+        ".jpg",
+        image_bgr,
+        [cv2.IMWRITE_JPEG_QUALITY, 92],
+    )
+    if not success:
+        raise RuntimeError("Không thể mã hóa ảnh kết quả.")
+    result_data = base64.b64encode(output_buffer.tobytes()).decode("ascii")
+    return f"data:image/jpeg;base64,{result_data}"
+
+
+def get_research_detector() -> UltralyticsDetector:
+    global research_detector
+    if research_detector is None:
+        research_detector = UltralyticsDetector(
+            experiment_config.detector.model,
+            imgsz=experiment_config.detector.imgsz,
+            confidence_threshold=experiment_config.detector.confidence_threshold,
+            nms_iou=experiment_config.detector.nms_iou,
+            device=experiment_config.detector.device,
+        )
+        research_detector.configure_categories(
+            [
+                {"id": category_id, "name": name}
+                for category_id, name in zip(
+                    COCO_CATEGORY_IDS,
+                    COCO_NAMES,
+                    strict=True,
+                )
+            ]
+        )
+    return research_detector
+
+
+def draw_detections(image_bgr: np.ndarray, detections: list) -> np.ndarray:
+    result = image_bgr.copy()
+    category_names = dict(zip(COCO_CATEGORY_IDS, COCO_NAMES, strict=True))
+    for detection in detections:
+        left, top, right, bottom = map(int, detection.bbox_xyxy)
+        label = (
+            f"{category_names.get(detection.category_id, 'object')} "
+            f"{detection.confidence:.2f}"
+        )
+        cv2.rectangle(result, (left, top), (right, bottom), (0, 255, 174), 2)
+        cv2.putText(
+            result,
+            label,
+            (left, max(top - 6, 16)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (0, 255, 174),
+            1,
+            cv2.LINE_AA,
+        )
+    return result
+
+
+def image_histogram(image_bgr: np.ndarray) -> dict[str, list[int]]:
+    gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+    histogram = cv2.calcHist([gray], [0], None, [256], [0, 256]).reshape(-1)
+    return {
+        "bins": list(range(256)),
+        "values": [int(value) for value in histogram],
+    }
 
 
 @app.get("/")
@@ -26,53 +130,85 @@ def index():
     return send_from_directory(app.static_folder, "index.html")
 
 
-@app.get("/api/modes")
-def get_modes():
-    return jsonify({"modes": ImageProcessor.MODES})
+@app.post("/api/research")
+def run_research_demo():
+    image_bgr, error = decode_uploaded_image()
+    if error is not None:
+        return jsonify(error[0]), error[1]
 
-
-@app.post("/api/enhance")
-def enhance_image():
-    uploaded_file = request.files.get("image")
-    if uploaded_file is None or not uploaded_file.filename:
-        return jsonify({"error": "Vui lòng chọn một ảnh để tải lên."}), 400
-
-    encoded_image = uploaded_file.read()
-    if not encoded_image:
-        return jsonify({"error": "Tệp ảnh đang trống."}), 400
-
-    image_bgr = cv2.imdecode(
-        np.frombuffer(encoded_image, dtype=np.uint8),
-        cv2.IMREAD_COLOR,
+    pipeline_config = PipelineConfig(
+        id=experiment_config.name,
+        gamma=float(experiment_config.pipeline["gamma"]),
+        clahe_clip_limit=float(experiment_config.pipeline["clahe_clip_limit"]),
+        clahe_tile_grid=tuple(experiment_config.pipeline["clahe_tile_grid"]),
+        denoise_kernel=int(experiment_config.pipeline["denoise_kernel"]),
+        unsharp_sigma=float(experiment_config.pipeline["unsharp_sigma"]),
+        unsharp_amount=float(experiment_config.pipeline["unsharp_amount"]),
     )
-    if image_bgr is None:
-        return jsonify({"error": "Tệp tải lên không phải ảnh được hỗ trợ."}), 400
-
-    height, width = image_bgr.shape[:2]
-    if height * width > MAX_IMAGE_PIXELS:
-        return jsonify(
-            {"error": "Ảnh quá lớn. Giới hạn tối đa là 12 megapixel."}
-        ), 413
+    pipelines = build_experiment_pipelines(pipeline_config)
 
     try:
-        result = image_processor.enhance(image_bgr, request.form.get("mode", ""))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+        detector = get_research_detector()
+    except (ImportError, RuntimeError) as error:
+        return jsonify({"error": str(error)}), 500
 
-    success, output_buffer = cv2.imencode(
-        ".jpg",
-        result,
-        [cv2.IMWRITE_JPEG_QUALITY, 92],
-    )
-    if not success:
-        return jsonify({"error": "Không thể mã hóa ảnh kết quả."}), 500
+    results = []
+    try:
+        for config_id, pipeline in pipelines.items():
+            started = perf_counter()
+            enhanced, stage_outputs, timings = pipeline.apply_with_stage_outputs(
+                image_bgr
+            )
+            preprocessing_ms = (perf_counter() - started) * 1000.0
 
-    result_data = base64.b64encode(output_buffer.tobytes()).decode("ascii")
+            inference_started = perf_counter()
+            detections = detector.predict(enhanced)
+            inference_ms = (perf_counter() - inference_started) * 1000.0
+            confidence_mean = (
+                float(np.mean([detection.confidence for detection in detections]))
+                if detections
+                else 0.0
+            )
+            results.append(
+                {
+                    "id": config_id,
+                    "image": encode_image(draw_detections(enhanced, detections)),
+                    "stages": [
+                        {
+                            "id": STAGE_LABELS.get(stage_id, stage_id),
+                            "key": stage_id,
+                            "image": encode_image(stage_image),
+                            "histogram": image_histogram(stage_image),
+                        }
+                        for stage_id, stage_image in stage_outputs
+                    ],
+                    "detection_count": len(detections),
+                    "confidence_mean": confidence_mean,
+                    "preprocessing_ms": preprocessing_ms,
+                    "inference_ms": inference_ms,
+                    "end_to_end_ms": preprocessing_ms + inference_ms,
+                    "stage_timings_ms": [
+                        {
+                            "name": timing.name,
+                            "milliseconds": timing.milliseconds,
+                        }
+                        for timing in timings
+                    ],
+                }
+            )
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 500
+
     return jsonify(
         {
-            "result": f"data:image/jpeg;base64,{result_data}",
-            "width": width,
-            "height": height,
+            "width": image_bgr.shape[1],
+            "height": image_bgr.shape[0],
+            "detector": experiment_config.detector.model,
+            "results": results,
+            "note": (
+                "mAP và Recall cần ground truth; demo này báo cáo số đối tượng, "
+                "confidence trung bình và latency theo từng cấu hình."
+            ),
         }
     )
 

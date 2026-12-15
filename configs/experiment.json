@@ -1,0 +1,45 @@
+{
+  "experiment": {
+    "name": "low-light-dsp-object-detection",
+    "version": 1,
+    "detector": {
+      "model": "yolo11n.pt",
+      "imgsz": 640,
+      "confidence_threshold": 0.25,
+      "nms_iou": 0.7,
+      "device": "cpu"
+    },
+    "pipeline": {
+      "gamma": 0.6,
+      "clahe_clip_limit": 2.0,
+      "clahe_tile_grid": [8, 8],
+      "denoise_kernel": 5,
+      "unsharp_sigma": 1.0,
+      "unsharp_amount": 0.5
+    },
+    "simulation": {
+      "alphas": [0.5, 0.35, 0.25, 0.15, 0.05],
+      "fixed_sigma_read": 0.006,
+      "photon_scale": 55.0,
+      "seed": 2027,
+      "combined_scenarios": [
+        {"id": "M1", "alpha": 0.5, "sigma_read": 0.00392},
+        {"id": "M2", "alpha": 0.35, "sigma_read": 0.00784},
+        {"id": "M3", "alpha": 0.25, "sigma_read": 0.01176},
+        {"id": "M4", "alpha": 0.15, "sigma_read": 0.01569},
+        {"id": "M5", "alpha": 0.05, "sigma_read": 0.02353}
+      ]
+    },
+    "split": {
+      "train": 0.7,
+      "validation": 0.15,
+      "test": 0.15,
+      "seed": 2027
+    },
+    "benchmark": {
+      "warmup_iterations": 10,
+      "iterations": 100,
+      "batch_size": 1
+    }
+  }
+}

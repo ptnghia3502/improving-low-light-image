@@ -26,13 +26,8 @@
           <input id="image-input" name="image" type="file" accept="image/*">
         </label>
 
-        <label class="mode-label" for="mode-select">Phương pháp cải thiện</label>
-        <select id="mode-select" name="mode" disabled>
-          <option value="">Đang tải lựa chọn...</option>
-        </select>
-
         <button id="submit-button" type="submit" disabled>
-          Cải thiện ảnh
+          Cải thiện và chạy thí nghiệm B0–B3
         </button>
         <p id="status" class="status" role="status" aria-live="polite">
           Chọn ảnh để bắt đầu.
@@ -51,7 +46,7 @@
       <section class="comparison" aria-label="So sánh ảnh trước và sau">
         <article class="image-card">
           <div class="image-heading">
-            <h2>Ảnh gốc</h2>
+            <h2>Ảnh gốc (B0)</h2>
             <span id="original-dimensions" class="dimensions"></span>
           </div>
           <div class="image-frame" data-image-frame>
@@ -63,7 +58,7 @@
         </article>
         <article class="image-card">
           <div class="image-heading">
-            <h2>Kết quả</h2>
+            <h2>Kết quả cuối (B3)</h2>
             <span id="result-dimensions" class="dimensions"></span>
           </div>
           <div class="image-frame" data-image-frame>
@@ -74,9 +69,53 @@
           </div>
         </article>
       </section>
+
+      <section id="research-results" class="research-results" hidden>
+        <div class="research-heading">
+          <div>
+            <p class="eyebrow">KẾT QUẢ THỰC NGHIỆM</p>
+            <h2>So sánh từng bước B0–B3</h2>
+          </div>
+          <span id="research-detector" class="research-detector"></span>
+        </div>
+
+        <div id="research-cards" class="research-cards"></div>
+
+        <div class="chart-grid">
+          <article class="chart-card">
+            <h3>Số đối tượng phát hiện</h3>
+            <div id="detection-chart" class="chart"></div>
+          </article>
+          <article class="chart-card">
+            <h3>Confidence trung bình</h3>
+            <div id="confidence-chart" class="chart"></div>
+          </article>
+          <article class="chart-card">
+            <h3>Latency end-to-end</h3>
+            <div id="latency-chart" class="chart"></div>
+          </article>
+          <article class="chart-card">
+            <h3>Histogram ảnh cuối</h3>
+            <canvas id="histogram-chart" width="520" height="220"></canvas>
+          </article>
+        </div>
+
+        <p id="research-note" class="research-note"></p>
+      </section>
     </section>
     <footer>Ảnh chỉ được xử lý trong phiên hiện tại, không lưu trên máy chủ.</footer>
   </main>
+
+  <div id="image-modal" class="image-modal" role="dialog" aria-modal="true" aria-labelledby="image-modal-title" hidden>
+    <div class="image-modal-backdrop" data-modal-close></div>
+    <div class="image-modal-content">
+      <div class="image-modal-header">
+        <h2 id="image-modal-title">Ảnh kết quả</h2>
+        <button id="image-modal-close" type="button" aria-label="Đóng ảnh">×</button>
+      </div>
+      <img id="image-modal-image" alt="Ảnh kết quả kích thước lớn">
+    </div>
+  </div>
 </body>
 
 </html>

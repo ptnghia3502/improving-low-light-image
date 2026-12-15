@@ -208,6 +208,11 @@ tempCodeRunnerFile.py
 # Ruff stuff:
 .ruff_cache/
 
+# Research artifacts
+results/
+*.pt
+*.onnx
+
 # PyPI configuration file
 .pypirc
 
