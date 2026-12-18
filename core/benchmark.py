@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -25,7 +26,7 @@ def _percentile(values: list[float], percentile: float) -> float:
 def benchmark_pipeline_and_detector(
     pipeline: EnhancementPipeline,
     detector: Detector,
-    image_bgr: np.ndarray,
+    image_bgr: np.ndarray | Sequence[np.ndarray],
     *,
     warmup_iterations: int,
     iterations: int,
@@ -33,9 +34,15 @@ def benchmark_pipeline_and_detector(
     if warmup_iterations < 0 or iterations < 1:
         raise ValueError("warmup_iterations must be non-negative and iterations positive.")
 
-    for _ in range(warmup_iterations):
-        enhanced, _ = pipeline.apply_with_timing(image_bgr)
+    images = [image_bgr] if isinstance(image_bgr, np.ndarray) else list(image_bgr)
+    if not images:
+        raise ValueError("image_bgr sequence cannot be empty.")
+
+    for i in range(warmup_iterations):
+        sample = images[i % len(images)]
+        enhanced, _ = pipeline.apply_with_timing(sample)
         detector.predict(enhanced)
+    detector.synchronize()
 
     preprocessing: list[float] = []
     inference: list[float] = []
@@ -44,15 +51,19 @@ def benchmark_pipeline_and_detector(
     stage_counts: dict[str, int] = {}
     detections: list[Detection] = []
 
-    for _ in range(iterations):
+    for i in range(iterations):
+        sample = images[i % len(images)]
+        detector.synchronize()
         started = perf_counter()
-        enhanced, timings = pipeline.apply_with_timing(image_bgr)
+        enhanced, timings = pipeline.apply_with_timing(sample)
         preprocessing_ms = (perf_counter() - started) * 1000.0
 
         inference_started = perf_counter()
         detections = detector.predict(enhanced)
-        inference_ms = (perf_counter() - inference_started) * 1000.0
-        end_to_end_ms = (perf_counter() - started) * 1000.0
+        detector.synchronize()
+        finished = perf_counter()
+        inference_ms = (finished - inference_started) * 1000.0
+        end_to_end_ms = (finished - started) * 1000.0
 
         preprocessing.append(preprocessing_ms)
         inference.append(inference_ms)

@@ -63,20 +63,20 @@ h1 {
 }
 
 .controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .upload-zone {
-  grid-column: 1 / -1;
+  position: relative;
   display: flex;
-  min-height: 150px;
+  min-height: 136px;
+  padding: 18px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   border: 1.5px dashed #b9c5df;
   border-radius: 12px;
   background: #f9faff;
@@ -84,6 +84,12 @@ h1 {
   cursor: pointer;
   text-align: center;
   transition: border-color 150ms ease, background 150ms ease;
+}
+
+.upload-zone.has-file {
+  border-style: solid;
+  border-color: #5268d8;
+  background: #f3f5ff;
 }
 
 .upload-zone:hover,
@@ -139,8 +145,67 @@ select:disabled {
   opacity: 0.55;
 }
 
+.action-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sample-picker {
+  display: flex;
+  flex: 1 1 260px;
+  max-width: 380px;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sample-picker label {
+  color: #48556d;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.select-wrap {
+  position: relative;
+}
+
+.sample-picker select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d6deeb;
+  border-radius: 9px;
+  background: #fff;
+  color: #172033;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sample-picker select:hover {
+  border-color: #9eace0;
+}
+
+.sample-picker select:focus {
+  outline: none;
+  border-color: #5268d8;
+  box-shadow: 0 0 0 3px rgb(82 104 216 / 14%);
+}
+
+.box-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  color: #34425d;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
 .status {
-  grid-column: 1 / -1;
   min-height: 20px;
   margin: 0;
   color: #69758b;
@@ -309,7 +374,7 @@ h2 {
 
 .research-card {
   display: grid;
-  grid-template-columns: minmax(280px, 0.75fr) minmax(220px, 0.55fr) minmax(360px, 1.2fr);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1.15fr);
   grid-template-areas:
     "image content histogram";
   min-width: 0;
@@ -319,12 +384,13 @@ h2 {
   background: #f9faff;
 }
 
-.research-card img {
+.research-card img.result-preview {
   grid-area: image;
   display: block;
   width: 100%;
   height: 100%;
-  min-height: 280px;
+  min-height: 260px;
+  max-height: 360px;
   object-fit: contain;
   background: #eef1f6;
   cursor: zoom-in;
@@ -332,20 +398,60 @@ h2 {
 
 .research-card-content {
   grid-area: content;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 20px;
+  padding: 18px;
 }
 
-.result-histogram {
+.result-diagnostics {
   grid-area: histogram;
-  width: 100%;
-  height: 220px;
-  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
   padding: 12px;
   border-left: 1px solid #e3e8f1;
   background: #fff;
+}
+
+.result-histogram {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 180px;
+  background: #fff;
+}
+
+.fft-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px dashed #e3e8f1;
+}
+
+.fft-thumb {
+  width: 92px;
+  height: 66px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #d6deeb;
+  background: #0f1722;
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+.fft-caption {
+  min-width: 0;
+  color: #48556d;
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .research-card h3 {
@@ -532,13 +638,13 @@ footer {
     padding: 16px;
   }
 
-  .controls {
-    grid-template-columns: minmax(0, 1fr);
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .upload-zone,
-  .status {
-    grid-column: 1;
+  .sample-picker {
+    max-width: none;
   }
 
   .comparison {
@@ -561,10 +667,13 @@ footer {
       "histogram";
   }
 
-  .result-histogram {
-    height: 240px;
+  .result-diagnostics {
     border-top: 1px solid #e3e8f1;
     border-left: 0;
+  }
+
+  .result-histogram {
+    height: 200px;
   }
 
   .image-modal {
@@ -579,7 +688,7 @@ footer {
     max-height: calc(100vh - 88px);
   }
 
-  .research-card img {
+  .research-card img.result-preview {
     min-height: 220px;
   }
 

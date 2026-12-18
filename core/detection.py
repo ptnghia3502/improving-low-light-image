@@ -20,10 +20,18 @@ class GroundTruth:
 
 
 class Detector:
-    def predict(self, image_bgr: np.ndarray) -> list[Detection]:
+    def predict(
+        self,
+        image_bgr: np.ndarray,
+        *,
+        conf_override: float | None = None,
+    ) -> list[Detection]:
         raise NotImplementedError
 
     def configure_categories(self, categories: list[dict[str, Any]]) -> None:
+        return None
+
+    def synchronize(self) -> None:
         return None
 
 
@@ -36,6 +44,7 @@ class UltralyticsDetector(Detector):
         confidence_threshold: float,
         nms_iou: float,
         device: str,
+        ap_confidence_threshold: float = 0.001,
     ):
         try:
             from ultralytics import YOLO
@@ -48,9 +57,21 @@ class UltralyticsDetector(Detector):
         self.model = YOLO(model_path)
         self.imgsz = imgsz
         self.confidence_threshold = confidence_threshold
+        self.ap_confidence_threshold = ap_confidence_threshold
         self.nms_iou = nms_iou
         self.device = device
         self._category_id_by_class_index: dict[int, int] = {}
+        self._categories_configured: bool = False
+
+    def synchronize(self) -> None:
+        if str(self.device).lower().startswith("cuda"):
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    torch.cuda.synchronize()
+            except ImportError:
+                pass
 
     def configure_categories(self, categories: list[dict[str, Any]]) -> None:
         category_id_by_name = {
@@ -66,12 +87,19 @@ class UltralyticsDetector(Detector):
             for class_index, class_name in named_classes.items()
             if str(class_name) in category_id_by_name
         }
+        self._categories_configured = True
 
-    def predict(self, image_bgr: np.ndarray) -> list[Detection]:
+    def predict(
+        self,
+        image_bgr: np.ndarray,
+        *,
+        conf_override: float | None = None,
+    ) -> list[Detection]:
+        conf = self.confidence_threshold if conf_override is None else conf_override
         results = self.model.predict(
             source=image_bgr,
             imgsz=self.imgsz,
-            conf=self.confidence_threshold,
+            conf=conf,
             iou=self.nms_iou,
             device=self.device,
             verbose=False,
@@ -87,23 +115,29 @@ class UltralyticsDetector(Detector):
         xyxy = boxes.xyxy.cpu().numpy()
         confidences = boxes.conf.cpu().numpy()
         category_ids = boxes.cls.cpu().numpy().astype(int)
-        return [
-            Detection(
-                image_id="",
-                category_id=self._category_id_by_class_index.get(
-                    int(category_id),
-                    int(category_id),
-                ),
-                bbox_xyxy=tuple(float(value) for value in bbox),
-                confidence=float(confidence),
+        detections: list[Detection] = []
+        for bbox, confidence, category_id in zip(
+            xyxy,
+            confidences,
+            category_ids,
+            strict=True,
+        ):
+            raw_cls = int(category_id)
+            if self._categories_configured:
+                mapped_id = self._category_id_by_class_index.get(raw_cls)
+                if mapped_id is None:
+                    continue
+            else:
+                mapped_id = raw_cls
+            detections.append(
+                Detection(
+                    image_id="",
+                    category_id=mapped_id,
+                    bbox_xyxy=tuple(float(value) for value in bbox),
+                    confidence=float(confidence),
+                )
             )
-            for bbox, confidence, category_id in zip(
-                xyxy,
-                confidences,
-                category_ids,
-                strict=True,
-            )
-        ]
+        return detections
 
 
 def detection_to_dict(detection: Detection) -> dict[str, Any]:

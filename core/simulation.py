@@ -68,7 +68,8 @@ def create_illumination_field(
     depth_falloff = np.linspace(1.0, 0.38, height, dtype=np.float32)[:, None]
     field += depth_falloff
     field = np.clip(field, 0.38, 1.0)
-    return field
+    field = field / float(field.mean())
+    return field.astype(np.float32)
 
 
 def simulate_low_light(
@@ -91,7 +92,7 @@ def simulate_low_light(
 
     height, width = image_bgr.shape[:2]
     if illumination_field is None:
-        illumination_field = create_illumination_field(height, width)
+        illumination_field = create_illumination_field(height, width, seed=seed)
     if illumination_field.shape != (height, width):
         raise ValueError("illumination_field dimensions must match the image.")
 

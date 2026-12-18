@@ -4,8 +4,9 @@
     "version": 1,
     "detector": {
       "model": "yolo11n.pt",
-      "imgsz": 640,
+      "imgsz": 960,
       "confidence_threshold": 0.25,
+      "ap_confidence_threshold": 0.001,
       "nms_iou": 0.7,
       "device": "cpu"
     },
@@ -13,7 +14,12 @@
       "gamma": 0.6,
       "clahe_clip_limit": 2.0,
       "clahe_tile_grid": [8, 8],
-      "denoise_kernel": 5,
+      "denoise_method": "median",
+      "denoise_kernel": 3,
+      "bilateral_diameter": 7,
+      "bilateral_sigma_color": 35.0,
+      "bilateral_sigma_space": 35.0,
+      "wiener_noise_var": null,
       "unsharp_sigma": 1.0,
       "unsharp_amount": 0.5
     },
@@ -23,11 +29,11 @@
       "photon_scale": 55.0,
       "seed": 2027,
       "combined_scenarios": [
-        {"id": "M1", "alpha": 0.5, "sigma_read": 0.00392},
-        {"id": "M2", "alpha": 0.35, "sigma_read": 0.00784},
-        {"id": "M3", "alpha": 0.25, "sigma_read": 0.01176},
-        {"id": "M4", "alpha": 0.15, "sigma_read": 0.01569},
-        {"id": "M5", "alpha": 0.05, "sigma_read": 0.02353}
+        {"id": "S1", "alpha": 0.5, "sigma_read": 0.00392},
+        {"id": "S2", "alpha": 0.35, "sigma_read": 0.00784},
+        {"id": "S3", "alpha": 0.25, "sigma_read": 0.01176},
+        {"id": "S4", "alpha": 0.15, "sigma_read": 0.01569},
+        {"id": "S5", "alpha": 0.05, "sigma_read": 0.02353}
       ]
     },
     "split": {

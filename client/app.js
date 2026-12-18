@@ -1,8 +1,11 @@
 const form = document.querySelector("#enhance-form");
 const fileInput = document.querySelector("#image-input");
+const sampleSelect = document.querySelector("#sample-select");
 const submitButton = document.querySelector("#submit-button");
 const statusMessage = document.querySelector("#status");
 const uploadZone = document.querySelector("#upload-zone");
+const uploadTitle = document.querySelector("#upload-title");
+const uploadHint = document.querySelector("#upload-hint");
 const originalImage = document.querySelector("#original-image");
 const resultImage = document.querySelector("#result-image");
 const originalPlaceholder = document.querySelector("#original-placeholder");
@@ -14,6 +17,7 @@ const zoomInButton = document.querySelector("#zoom-in");
 const zoomOutButton = document.querySelector("#zoom-out");
 const zoomResetButton = document.querySelector("#zoom-reset");
 const zoomLevel = document.querySelector("#zoom-level");
+const toggleYoloBoxes = document.querySelector("#toggle-yolo-boxes");
 const researchResults = document.querySelector("#research-results");
 const researchCards = document.querySelector("#research-cards");
 const researchDetector = document.querySelector("#research-detector");
@@ -24,7 +28,12 @@ const imageModalTitle = document.querySelector("#image-modal-title");
 const imageModalClose = document.querySelector("#image-modal-close");
 
 let selectedFile = null;
+let selectedSample = "";
 let previewUrl = null;
+let lastResults = null;
+let activeAbortController = null;
+let requestSeq = 0;
+
 let zoom = 1;
 let panX = 0;
 let panY = 0;
@@ -33,6 +42,10 @@ let activePan = null;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.25;
+
+function hasInputSource() {
+  return Boolean(selectedFile || selectedSample);
+}
 
 function setStatus(message, isError = false) {
   statusMessage.textContent = message;
@@ -52,6 +65,49 @@ function closeImageModal() {
   imageModal.hidden = true;
   imageModalImage.src = "";
   document.body.classList.remove("modal-open");
+}
+
+function createStatRow(labelText, valueText) {
+  const row = document.createElement("p");
+  row.append(document.createTextNode(`${labelText}: `));
+  const strong = document.createElement("strong");
+  strong.textContent = valueText;
+  row.append(strong);
+  return row;
+}
+
+function formatAppliedParameters(id, params) {
+  if (!params || Object.keys(params).length === 0) {
+    return `${id}: Không áp dụng tiền xử lý DSP.`;
+  }
+  const parts = [];
+  if (params.gamma !== undefined) parts.push(`γ=${params.gamma}`);
+  if (params.clahe_clip_limit !== undefined && Array.isArray(params.clahe_tile_grid)) {
+    parts.push(`CLAHE=${params.clahe_clip_limit}/${params.clahe_tile_grid.join("×")}`);
+  }
+  if (params.denoise_method === "median") {
+    parts.push(`Median=${params.denoise_kernel}×${params.denoise_kernel}`);
+  } else if (params.denoise_method === "bilateral") {
+    parts.push(
+      `Bilateral=(d=${params.bilateral_diameter}, σc=${params.bilateral_sigma_color}, σs=${params.bilateral_sigma_space})`,
+    );
+  } else if (params.denoise_method === "wiener") {
+    const nv = params.wiener_noise_var === null ? "auto" : params.wiener_noise_var;
+    parts.push(`Wiener=${params.denoise_kernel}×${params.denoise_kernel} (var=${nv})`);
+  }
+  if (params.unsharp_sigma !== undefined) {
+    parts.push(`σ=${params.unsharp_sigma}, λ=${params.unsharp_lambda}`);
+  }
+  return `Tham số: ${parts.join(", ")}`;
+}
+
+function updateTopComparisonImages() {
+  if (!lastResults || lastResults.length === 0) return;
+  const firstResult = lastResults[0];
+  const finalResult = lastResults.at(-1);
+  const showBoxes = toggleYoloBoxes.checked;
+  originalImage.src = showBoxes ? firstResult.image : firstResult.clean_image;
+  resultImage.src = showBoxes ? finalResult.image : finalResult.clean_image;
 }
 
 function getPanLimits() {
@@ -118,35 +174,94 @@ function resetView() {
   updateImageView();
 }
 
+function clearPreviousResults() {
+  lastResults = null;
+  researchResults.hidden = true;
+  resultImage.hidden = true;
+  resultPlaceholder.hidden = false;
+  originalDimensions.textContent = "";
+  resultDimensions.textContent = "";
+}
+
 function setSelectedFile(file) {
   if (!file) return;
   if (file.type && !file.type.startsWith("image/")) {
     setStatus("Vui lòng chọn một tệp ảnh.", true);
     return;
   }
-  if (file.size > 16 * 1024 * 1024) {
-    setStatus("Tệp quá lớn. Giới hạn tải lên là 16 MB.", true);
+  if (file.size > 32 * 1024 * 1024) {
+    setStatus("Tệp quá lớn. Giới hạn tải lên là 32 MB.", true);
     return;
   }
 
   selectedFile = file;
+  selectedSample = "";
+  sampleSelect.value = "";
+  uploadZone.classList.add("has-file");
+  uploadTitle.textContent = `Đã chọn: ${file.name}`;
+  uploadHint.textContent = "Nhấn để đổi ảnh khác hoặc kéo thả ảnh mới vào đây";
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   originalImage.src = previewUrl;
   originalImage.hidden = false;
   originalPlaceholder.hidden = true;
-  resultImage.hidden = true;
-  resultPlaceholder.hidden = false;
+  clearPreviousResults();
   resetView();
-  originalDimensions.textContent = "";
-  resultDimensions.textContent = "";
   submitButton.disabled = false;
   setStatus(`Đã chọn: ${file.name}`);
 }
 
+function setSelectedSample(sampleName) {
+  if (!sampleName) {
+    selectedSample = "";
+    if (!selectedFile) {
+      uploadZone.classList.remove("has-file");
+      uploadTitle.textContent = "Kéo thả ảnh vào đây";
+      uploadHint.textContent = "hoặc nhấn để chọn ảnh · JPG, PNG, WEBP · tối đa 32 MB";
+      originalImage.hidden = true;
+      originalImage.src = "";
+      originalPlaceholder.hidden = false;
+      clearPreviousResults();
+      resetView();
+      submitButton.disabled = true;
+      setStatus("Chọn ảnh hoặc ảnh mẫu để bắt đầu.");
+    }
+    return;
+  }
+
+  selectedSample = sampleName;
+  selectedFile = null;
+  fileInput.value = "";
+  uploadZone.classList.remove("has-file");
+  uploadTitle.textContent = `Đang dùng ảnh mẫu: ${sampleName}`;
+  uploadHint.textContent = "Hoặc nhấn/kéo thả để tải ảnh riêng của bạn lên";
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  originalImage.src = `/api/samples/${encodeURIComponent(sampleName)}`;
+  originalImage.hidden = false;
+  originalPlaceholder.hidden = true;
+  clearPreviousResults();
+  resetView();
+  submitButton.disabled = false;
+  setStatus(`Đã chọn ảnh mẫu: ${sampleName}`);
+}
+
+fileInput.addEventListener("click", () => {
+  // Allow re-selecting the exact same file after switching to a sample or clearing.
+  fileInput.value = "";
+});
+
 fileInput.addEventListener("change", () => {
   setSelectedFile(fileInput.files[0]);
 });
+
+sampleSelect.addEventListener("change", () => {
+  setSelectedSample(sampleSelect.value);
+});
+
+toggleYoloBoxes.addEventListener("change", updateTopComparisonImages);
 
 zoomInButton.addEventListener("click", () => {
   setZoom(zoom + ZOOM_STEP);
@@ -223,10 +338,21 @@ uploadZone.addEventListener("drop", (event) => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!selectedFile) return;
+  if (!hasInputSource()) return;
+
+  if (activeAbortController) {
+    activeAbortController.abort();
+  }
+  const controller = new AbortController();
+  activeAbortController = controller;
+  const seq = ++requestSeq;
 
   const formData = new FormData();
-  formData.append("image", selectedFile);
+  if (selectedFile) {
+    formData.append("image", selectedFile);
+  } else if (selectedSample) {
+    formData.append("sample", selectedSample);
+  }
 
   submitButton.disabled = true;
   setStatus("Đang chạy YOLO qua B0 → B1 → B2 → B3...");
@@ -234,23 +360,36 @@ form.addEventListener("submit", async (event) => {
     const response = await fetch("/api/research", {
       method: "POST",
       body: formData,
+      signal: controller.signal,
     });
     const payload = await response.json();
+    if (seq !== requestSeq) return;
     if (!response.ok) throw new Error(payload.error || "Không thể xử lý ảnh.");
 
-    const finalResult = payload.results.at(-1);
-    resultImage.src = finalResult.image;
+    lastResults = payload.results;
+    updateTopComparisonImages();
     resultImage.hidden = false;
     resultPlaceholder.hidden = true;
     const dimensions = `${payload.width} × ${payload.height}`;
     originalDimensions.textContent = dimensions;
     resultDimensions.textContent = dimensions;
     renderResearchResults(payload);
-    setStatus("Đã chạy xong B0 → B1 → B2 → B3.");
+    if (Array.isArray(payload.resized_from) && payload.resized_from.length === 2) {
+      setStatus(
+        `Đã chạy xong B0 → B1 → B2 → B3 (tự thu gọn từ ${payload.resized_from[0]}×${payload.resized_from[1]} về ${payload.width}×${payload.height} để tối ưu xử lý).`,
+      );
+    } else {
+      setStatus("Đã chạy xong B0 → B1 → B2 → B3.");
+    }
   } catch (error) {
-    setStatus(error.message, true);
+    if (error && error.name === "AbortError") return;
+    if (seq === requestSeq) {
+      setStatus(error.message || "Có lỗi xảy ra khi xử lý.", true);
+    }
   } finally {
-    submitButton.disabled = !selectedFile;
+    if (seq === requestSeq) {
+      submitButton.disabled = !hasInputSource();
+    }
   }
 });
 
@@ -318,13 +457,14 @@ function renderResearchResults(payload) {
     card.className = "research-card";
 
     const image = document.createElement("img");
+    image.className = "result-preview";
     image.src = result.image;
     image.alt = `Kết quả ${result.id}`;
     image.tabIndex = 0;
     image.setAttribute("role", "button");
     image.setAttribute("aria-label", `Phóng to ảnh ${result.id}`);
     image.addEventListener("click", () =>
-      openImageModal(result.image, `Kết quả ${result.id}`)
+      openImageModal(result.image, `Kết quả ${result.id}`),
     );
     image.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -340,26 +480,20 @@ function renderResearchResults(payload) {
     const description = document.createElement("p");
     description.className = "config-description";
     description.textContent = result.description;
-    const detectionCount = document.createElement("p");
-    detectionCount.innerHTML = `Đối tượng: <strong>${result.detection_count}</strong>`;
-    const confidence = document.createElement("p");
-    confidence.innerHTML = `Confidence TB: <strong>${result.confidence_mean.toFixed(3)}</strong>`;
-    const latency = document.createElement("p");
-    latency.innerHTML = `Latency: <strong>${result.end_to_end_ms.toFixed(1)} ms</strong>`;
-    const brightness = document.createElement("p");
-    brightness.innerHTML =
-      `Độ sáng TB: <strong>${result.image_statistics.brightness_mean.toFixed(1)}</strong>`;
-    const contrast = document.createElement("p");
-    contrast.innerHTML =
-      `Độ tương phản: <strong>${result.image_statistics.contrast_std.toFixed(1)}</strong>`;
+
+    const hfRatioPct = `${(Number(result.high_freq_energy_ratio || 0) * 100).toFixed(1)}%`;
     content.append(
       heading,
       description,
-      detectionCount,
-      confidence,
-      latency,
-      brightness,
-      contrast,
+      createStatRow("Đối tượng", String(result.detection_count)),
+      createStatRow("Confidence TB", result.confidence_mean.toFixed(3)),
+      createStatRow(
+        "Latency",
+        `${result.end_to_end_ms.toFixed(1)} ms (DSP ${result.preprocessing_ms.toFixed(1)} ms)`,
+      ),
+      createStatRow("Độ sáng TB", result.image_statistics.brightness_mean.toFixed(1)),
+      createStatRow("Độ tương phản", result.image_statistics.contrast_std.toFixed(1)),
+      createStatRow("Năng lượng cao tần (FFT)", hfRatioPct),
     );
 
     const detailList = document.createElement("ol");
@@ -373,30 +507,50 @@ function renderResearchResults(payload) {
 
     const parameters = document.createElement("p");
     parameters.className = "config-parameters";
-    parameters.textContent =
-      `Tham số: γ=${result.parameters.gamma}, ` +
-      `CLAHE=${result.parameters.clahe_clip_limit}/${result.parameters.clahe_tile_grid.join("×")}, ` +
-      `Median=${result.parameters.denoise_kernel}×${result.parameters.denoise_kernel}, ` +
-      `σ=${result.parameters.unsharp_sigma}, α=${result.parameters.unsharp_amount}`;
+    parameters.textContent = formatAppliedParameters(result.id, result.parameters);
     content.append(parameters);
+
+    const diagnosticsPane = document.createElement("div");
+    diagnosticsPane.className = "result-diagnostics";
 
     const histogram = document.createElement("canvas");
     histogram.className = "result-histogram";
     histogram.width = 720;
-    histogram.height = 220;
-    drawHistogram(histogram, result.stages.at(-1).histogram);
+    histogram.height = 190;
+    drawHistogram(histogram, result.histogram);
+    diagnosticsPane.append(histogram);
 
-    card.append(image, content, histogram);
+    if (result.fft2) {
+      const fftWrap = document.createElement("div");
+      fftWrap.className = "fft-wrap";
+
+      const fftThumb = document.createElement("img");
+      fftThumb.className = "fft-thumb";
+      fftThumb.src = result.fft2;
+      fftThumb.alt = `Phổ Fourier 2D ${result.id}`;
+      fftThumb.tabIndex = 0;
+      fftThumb.setAttribute("role", "button");
+      fftThumb.setAttribute("aria-label", `Phóng to phổ Fourier 2D ${result.id}`);
+      fftThumb.addEventListener("click", () =>
+        openImageModal(result.fft2, `Phổ Fourier 2D (log|F|) — ${result.id}`),
+      );
+      fftThumb.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openImageModal(result.fft2, `Phổ Fourier 2D (log|F|) — ${result.id}`);
+        }
+      });
+
+      const fftCaption = document.createElement("span");
+      fftCaption.className = "fft-caption";
+      fftCaption.textContent = `Phổ Fourier 2D (log|F|) · Cao tần ${hfRatioPct}`;
+      fftWrap.append(fftThumb, fftCaption);
+      diagnosticsPane.append(fftWrap);
+    }
+
+    card.append(image, content, diagnosticsPane);
     researchCards.append(card);
   }
-
-  imageModalClose.addEventListener("click", closeImageModal);
-  imageModal.querySelector("[data-modal-close]").addEventListener("click", closeImageModal);
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !imageModal.hidden) {
-      closeImageModal();
-    }
-  });
 
   createChart(
     document.querySelector("#detection-chart"),
@@ -418,13 +572,38 @@ function renderResearchResults(payload) {
   );
   drawHistogram(
     document.querySelector("#histogram-chart"),
-    payload.results.at(-1).stages.at(-1).histogram,
+    payload.results.at(-1).histogram,
   );
 
   researchDetector.textContent = `Detector: ${payload.detector}`;
   researchNote.textContent = payload.note;
   researchResults.hidden = false;
 }
+
+async function loadSampleList() {
+  try {
+    const resp = await fetch("/api/samples");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    for (const sample of data.samples || []) {
+      const option = document.createElement("option");
+      option.value = sample.name;
+      option.textContent = sample.name;
+      sampleSelect.append(option);
+    }
+  } catch (_err) {
+    // Non-blocking: manual upload still works if /api/samples is unavailable.
+  }
+}
+
+// Register modal listeners once at startup (prevents listener leaks on repeated runs).
+imageModalClose.addEventListener("click", closeImageModal);
+imageModal.querySelector("[data-modal-close]").addEventListener("click", closeImageModal);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !imageModal.hidden) {
+    closeImageModal();
+  }
+});
 
 originalImage.addEventListener("load", () => {
   originalDimensions.textContent =
@@ -436,3 +615,4 @@ resultImage.addEventListener("load", updateImageView);
 window.addEventListener("resize", updateImageView);
 
 updateImageView();
+loadSampleList();

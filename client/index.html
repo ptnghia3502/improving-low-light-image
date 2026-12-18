@@ -14,23 +14,34 @@
     <header class="page-header">
       <p class="eyebrow">XỬ LÝ ẢNH · DSP501</p>
       <h1>Cải thiện ảnh thiếu sáng</h1>
-      <p class="intro">Tải ảnh lên, chọn cách xử lý và so sánh kết quả trước – sau.</p>
+      <p class="intro">Tải ảnh lên hoặc chọn ảnh mẫu, chạy qua B0–B3 và so sánh kết quả trước – sau.</p>
     </header>
 
     <section class="workspace" aria-label="Công cụ cải thiện ảnh">
       <form id="enhance-form" class="controls">
         <label class="upload-zone" id="upload-zone" for="image-input">
           <span class="upload-icon" aria-hidden="true">↑</span>
-          <strong>Kéo thả ảnh vào đây</strong>
-          <span>hoặc nhấn để chọn ảnh · JPG, PNG, WEBP · tối đa 16 MB</span>
+          <strong id="upload-title">Kéo thả ảnh vào đây</strong>
+          <span id="upload-hint">hoặc nhấn để chọn ảnh · JPG, PNG, WEBP · tối đa 32 MB</span>
           <input id="image-input" name="image" type="file" accept="image/*">
         </label>
 
-        <button id="submit-button" type="submit" disabled>
-          Thực hiện thí nghiệm B0–B3
-        </button>
+        <div class="action-bar">
+          <div class="sample-picker">
+            <label for="sample-select">Hoặc chọn ảnh mẫu demo</label>
+            <div class="select-wrap">
+              <select id="sample-select">
+                <option value="">-- Chọn ảnh mẫu --</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="submit-button" type="submit" disabled>
+            Thực hiện thí nghiệm B0–B3
+          </button>
+        </div>
         <p id="status" class="status" role="status" aria-live="polite">
-          Chọn ảnh để bắt đầu.
+          Chọn ảnh hoặc ảnh mẫu để bắt đầu.
         </p>
       </form>
 
@@ -40,6 +51,10 @@
         <output id="zoom-level" aria-live="polite">100%</output>
         <button id="zoom-in" type="button" aria-label="Phóng to">+</button>
         <button id="zoom-reset" class="reset-zoom" type="button">Đặt lại</button>
+        <label class="box-toggle">
+          <input id="toggle-yolo-boxes" type="checkbox" checked>
+          <span>Hiện khung YOLO</span>
+        </label>
         <span class="pan-help">Cuộn để zoom · Kéo ảnh để di chuyển</span>
       </div>
 

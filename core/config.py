@@ -11,6 +11,7 @@ class DetectorConfig:
     confidence_threshold: float
     nms_iou: float
     device: str
+    ap_confidence_threshold: float = 0.001
 
 
 @dataclass(frozen=True)
