@@ -160,6 +160,9 @@ def get_research_detector() -> UltralyticsDetector:
                 nms_iou=experiment_config.detector.nms_iou,
                 device=experiment_config.detector.device,
                 ap_confidence_threshold=experiment_config.detector.ap_confidence_threshold,
+                # Demo counts physical objects: suppress car/truck duplicates on the same box.
+                # Batch mAP evaluation keeps COCO-standard class-aware NMS.
+                agnostic_nms=True,
             )
             detector.configure_categories(
                 [
@@ -182,20 +185,35 @@ def get_research_detector() -> UltralyticsDetector:
 def draw_detections(image_bgr: np.ndarray, detections: list) -> np.ndarray:
     result = image_bgr.copy()
     category_names = dict(zip(COCO_CATEGORY_IDS, COCO_NAMES, strict=True))
+    box_color = (0, 255, 174)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.45
     for detection in detections:
         left, top, right, bottom = map(int, detection.bbox_xyxy)
         label = (
             f"{category_names.get(detection.category_id, 'object')} "
             f"{detection.confidence:.2f}"
         )
-        cv2.rectangle(result, (left, top), (right, bottom), (0, 255, 174), 2)
+        cv2.rectangle(result, (left, top), (right, bottom), box_color, 2)
+        (text_w, text_h), baseline = cv2.getTextSize(label, font, font_scale, 1)
+        label_top = top - text_h - baseline - 4
+        if label_top < 0:
+            label_top = top
+        label_bottom = label_top + text_h + baseline + 4
+        cv2.rectangle(
+            result,
+            (left, label_top),
+            (left + text_w + 6, label_bottom),
+            (20, 24, 32),
+            cv2.FILLED,
+        )
         cv2.putText(
             result,
             label,
-            (left, max(top - 6, 16)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.45,
-            (0, 255, 174),
+            (left + 3, label_bottom - baseline - 2),
+            font,
+            font_scale,
+            box_color,
             1,
             cv2.LINE_AA,
         )
@@ -219,15 +237,39 @@ def image_statistics(image_bgr: np.ndarray) -> dict[str, float]:
     }
 
 
-def _build_pipeline_config() -> PipelineConfig:
+DEMO_DENOISE_METHODS = ("median", "bilateral", "wiener")
+DEMO_DENOISE_KERNELS = (3, 5, 7)
+
+
+def _read_denoise_overrides() -> tuple[str | None, int | None, str | None]:
+    """Optional demo-only overrides from the form; empty values fall back to the config."""
+    method = (request.form.get("denoise_method") or "").strip().lower() or None
+    kernel_raw = (request.form.get("denoise_kernel") or "").strip()
+    if method is not None and method not in DEMO_DENOISE_METHODS:
+        return None, None, f"Bộ lọc khử nhiễu không hợp lệ: {method}"
+    kernel: int | None = None
+    if kernel_raw:
+        try:
+            kernel = int(kernel_raw)
+        except ValueError:
+            return None, None, f"Kích thước kernel không hợp lệ: {kernel_raw}"
+        if kernel not in DEMO_DENOISE_KERNELS:
+            return None, None, f"Kích thước kernel không hợp lệ: {kernel_raw}"
+    return method, kernel, None
+
+
+def _build_pipeline_config(
+    denoise_method: str | None = None,
+    denoise_kernel: int | None = None,
+) -> PipelineConfig:
     pipe = experiment_config.pipeline
     return PipelineConfig(
         id=experiment_config.name,
         gamma=float(pipe["gamma"]),
         clahe_clip_limit=float(pipe["clahe_clip_limit"]),
         clahe_tile_grid=tuple(pipe["clahe_tile_grid"]),
-        denoise_method=str(pipe.get("denoise_method", "median")),
-        denoise_kernel=int(pipe["denoise_kernel"]),
+        denoise_method=denoise_method or str(pipe.get("denoise_method", "median")),
+        denoise_kernel=denoise_kernel or int(pipe["denoise_kernel"]),
         bilateral_diameter=int(pipe.get("bilateral_diameter", 7)),
         bilateral_sigma_color=float(pipe.get("bilateral_sigma_color", 35.0)),
         bilateral_sigma_space=float(pipe.get("bilateral_sigma_space", 35.0)),
@@ -288,11 +330,15 @@ def get_sample(filename: str):
 
 @app.post("/api/research")
 def run_research_demo():
+    denoise_method, denoise_kernel, override_error = _read_denoise_overrides()
+    if override_error is not None:
+        return jsonify({"error": override_error}), 400
+
     image_bgr, resized_from, error = decode_uploaded_image()
     if error is not None:
         return jsonify(error[0]), error[1]
 
-    pipeline_config = _build_pipeline_config()
+    pipeline_config = _build_pipeline_config(denoise_method, denoise_kernel)
 
     try:
         detector = get_research_detector()

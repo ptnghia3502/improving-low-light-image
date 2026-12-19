@@ -4,12 +4,12 @@
 
 ## Kiến trúc thực nghiệm `B0–B3`
 
-Mọi biến thể dùng chung một bộ phát hiện cố định (`yolo26s.pt`, không huấn luyện lại, cố định `imgsz`, `conf`, `nms_iou`) để cô lập tác động của tiền xử lý trên kênh độ sáng `Y` (`YCrCb`):
+Mọi biến thể dùng chung một bộ phát hiện cố định (`yolo11n.pt`, `imgsz=640`, không huấn luyện lại, cố định `conf`, `nms_iou`) để cô lập tác động của tiền xử lý:
 
 - **B0**: Ảnh thiếu sáng gốc → YOLO (baseline).
 - **B1**: Hiệu chỉnh Gamma (`Y' = Y^γ`, giữ nguyên `Cr, Cb`) + CLAHE cục bộ trên kênh `Y` → YOLO.
-- **B2**: `B1` + Khử nhiễu chọn lọc (`median 3×3`, `bilateral`, hoặc `wiener`) trên kênh `Y` → YOLO.
-- **B3**: `B2` + Làm nét Unsharp Masking trên kênh `Y` → YOLO.
+- **B2**: `B1` + Khử nhiễu (`median 3×3` mặc định, hoặc `bilateral`, `wiener`) trên ảnh BGR → YOLO.
+- **B3**: `B2` + Làm nét Unsharp Masking trên ảnh BGR → YOLO.
 
 ## Chạy Demo Web (Flask)
 
@@ -23,7 +23,9 @@ python app.py
 Mở `http://127.0.0.1:5000`:
 - Hỗ trợ ảnh mẫu sẵn (`/api/samples` từ `images-test/`) hoặc tải ảnh lên (tối đa `32 MB`; ảnh trên `4 MP` được tự động giảm về `2.5 MP`, chặn ảnh trên `64 MP`).
 - Trả về 4 kết quả `B0–B3` lossless PNG, số đối tượng, độ tin cậy trung bình, bảng thời gian tiền xử lý / suy luận / tổng độ trễ (đã warm-up detector trước lượt chạy đầu), cùng ảnh phổ **FFT 2D** và chỉ số **HF Energy Ratio** cho từng bước.
-- Có thể đặt biến môi trường `DEMO_IMGSZ=640` khi demo trên CPU để tăng tốc suy luận mà không sửa `configs/experiment.json`.
+- Chọn bộ lọc khử nhiễu (`Median / Bilateral / Wiener`) và kernel (`3×3 / 5×5 / 7×7`) ngay trên giao diện để so sánh trade-off; giá trị chỉ áp dụng cho lượt demo, không đổi `configs/experiment.json`.
+- Demo dùng NMS không phân lớp (`agnostic_nms`) để một vật thể không bị đếm hai lần dưới hai nhãn (ví dụ `car` và `truck`); thực nghiệm batch tính mAP vẫn dùng NMS theo lớp như chuẩn COCO.
+- Có thể đặt biến môi trường `DEMO_IMGSZ` để thử kích thước suy luận khác mà không sửa `configs/experiment.json`.
 
 ## Chạy Thực nghiệm Batch (`SYN` & `ExDark`)
 

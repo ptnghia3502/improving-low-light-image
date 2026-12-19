@@ -45,6 +45,7 @@ class UltralyticsDetector(Detector):
         nms_iou: float,
         device: str,
         ap_confidence_threshold: float = 0.001,
+        agnostic_nms: bool = False,
     ):
         try:
             from ultralytics import YOLO
@@ -60,6 +61,7 @@ class UltralyticsDetector(Detector):
         self.ap_confidence_threshold = ap_confidence_threshold
         self.nms_iou = nms_iou
         self.device = device
+        self.agnostic_nms = agnostic_nms
         self._category_id_by_class_index: dict[int, int] = {}
         self._categories_configured: bool = False
 
@@ -102,6 +104,7 @@ class UltralyticsDetector(Detector):
             conf=conf,
             iou=self.nms_iou,
             device=self.device,
+            agnostic_nms=self.agnostic_nms,
             verbose=False,
         )
         if not results:

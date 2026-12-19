@@ -118,6 +118,7 @@ class TestEvaluationFixes(unittest.TestCase):
         det.ap_confidence_threshold = 0.001
         det.nms_iou = 0.7
         det.device = "cpu"
+        det.agnostic_nms = False
         det._category_id_by_class_index = {}
         det._categories_configured = False
 
@@ -320,12 +321,35 @@ class TestFlaskAppRoutes(unittest.TestCase):
             )
             self.assertEqual(resp_sample.status_code, 200)
 
+    def test_research_route_denoise_overrides(self) -> None:
+        client = web_app.app.test_client()
+        with patch.object(web_app, "get_research_detector", return_value=_FakeExperimentDetector()):
+            resp = client.post(
+                "/api/research",
+                data={"sample": "test1.jpg", "denoise_method": "wiener", "denoise_kernel": "5"},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(resp.status_code, 200)
+            b2 = resp.get_json()["results"][2]
+            self.assertEqual(b2["parameters"]["denoise_method"], "wiener")
+            self.assertEqual(b2["parameters"]["denoise_kernel"], 5)
+
+            for bad in ({"denoise_method": "gaussian"}, {"denoise_kernel": "4"}, {"denoise_kernel": "abc"}):
+                resp_bad = client.post(
+                    "/api/research",
+                    data={"sample": "test1.jpg", **bad},
+                    content_type="multipart/form-data",
+                )
+                self.assertEqual(resp_bad.status_code, 400, bad)
+
     def test_get_research_detector_runs_warmup_once(self) -> None:
         calls: list[str] = []
+        init_kwargs: dict = {}
 
         class _StubUltralytics:
             def __init__(self, *args, **kwargs):
                 calls.append("init")
+                init_kwargs.update(kwargs)
 
             def configure_categories(self, categories):
                 calls.append("categories")
@@ -348,6 +372,7 @@ class TestFlaskAppRoutes(unittest.TestCase):
             web_app.research_detector = orig_detector
 
         self.assertEqual(calls, ["init", "categories", "predict", "sync"])
+        self.assertTrue(init_kwargs.get("agnostic_nms"))
 
 
 class TestIqaBootstrapAndManifestBuilder(unittest.TestCase):

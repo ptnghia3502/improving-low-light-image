@@ -1,6 +1,8 @@
 const form = document.querySelector("#enhance-form");
 const fileInput = document.querySelector("#image-input");
 const sampleSelect = document.querySelector("#sample-select");
+const denoiseMethodSelect = document.querySelector("#denoise-method");
+const denoiseKernelSelect = document.querySelector("#denoise-kernel");
 const submitButton = document.querySelector("#submit-button");
 const statusMessage = document.querySelector("#status");
 const uploadZone = document.querySelector("#upload-zone");
@@ -261,6 +263,14 @@ sampleSelect.addEventListener("change", () => {
   setSelectedSample(sampleSelect.value);
 });
 
+function syncKernelAvailability() {
+  // Bilateral uses its own diameter/sigma parameters, not the kernel size.
+  denoiseKernelSelect.disabled = denoiseMethodSelect.value === "bilateral";
+}
+
+denoiseMethodSelect.addEventListener("change", syncKernelAvailability);
+syncKernelAvailability();
+
 toggleYoloBoxes.addEventListener("change", updateTopComparisonImages);
 
 zoomInButton.addEventListener("click", () => {
@@ -352,6 +362,10 @@ form.addEventListener("submit", async (event) => {
     formData.append("image", selectedFile);
   } else if (selectedSample) {
     formData.append("sample", selectedSample);
+  }
+  formData.append("denoise_method", denoiseMethodSelect.value);
+  if (!denoiseKernelSelect.disabled) {
+    formData.append("denoise_kernel", denoiseKernelSelect.value);
   }
 
   submitButton.disabled = true;

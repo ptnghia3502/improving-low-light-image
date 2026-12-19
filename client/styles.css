@@ -161,6 +161,10 @@ select:disabled {
   gap: 6px;
 }
 
+.denoise-picker {
+  flex: 0 1 170px;
+}
+
 .sample-picker label {
   color: #48556d;
   font-size: 12px;
