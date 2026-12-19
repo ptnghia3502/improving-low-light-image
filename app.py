@@ -21,6 +21,7 @@ from core.yolo_dataset import COCO_CATEGORY_IDS, COCO_NAMES
 
 ROOT_DIR = Path(__file__).resolve().parent
 SAMPLES_DIR = ROOT_DIR / "images-test"
+PROTOTYPE_DIR = ROOT_DIR / "prototype"
 MAX_IMAGE_PIXELS = 4_000_000
 MAX_DECODE_PIXELS = 64_000_000
 AUTO_RESIZE_TARGET_PIXELS = 2_500_000
@@ -317,6 +318,17 @@ def list_samples():
             if path.is_file() and path.suffix.lower() in ALLOWED_SAMPLE_EXTS:
                 samples.append({"name": path.name, "url": f"/api/samples/{path.name}"})
     return jsonify({"samples": samples})
+
+
+@app.get("/prototype")
+@app.get("/prototype/")
+@app.get("/prototype/<path:filename>")
+def prototype(filename: str = "low_light_processing_lab.html"):
+    safe_name = Path(filename).name
+    prototype_path = PROTOTYPE_DIR / safe_name
+    if not prototype_path.is_file():
+        return jsonify({"error": "Không tìm thấy prototype."}), 404
+    return send_from_directory(PROTOTYPE_DIR, safe_name)
 
 
 @app.get("/api/samples/<path:filename>")

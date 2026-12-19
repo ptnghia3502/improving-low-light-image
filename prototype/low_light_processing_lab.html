@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low-Light Enhancement · Pipeline Lab</title>
+<style>
+:root{--bg:#0a1020;--panel:#111c30;--panel2:#17253c;--line:#2a3c58;--txt:#eaf1fc;--muted:#9aabc3;--blue:#75baff;--green:#69d6a6;--amber:#f2c879}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#172c49 0,#0a1020 48%);color:var(--txt);font:15px/1.55 Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:34px 20px 70px}h1{font-size:clamp(27px,4vw,40px);line-height:1.15;margin:0}h2{font-size:23px;margin:0 0 8px}h3{font-size:16px;margin:0 0 8px}.muted{color:var(--muted)}.intro{margin:9px 0 24px;color:var(--muted);max-width:800px}
+.panel{background:linear-gradient(145deg,#142138,#101a2c);border:1px solid var(--line);border-radius:18px;padding:20px;margin:18px 0;box-shadow:0 18px 50px #0003}
+.pipeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 22px}.pill{padding:8px 12px;border:1px solid var(--line);background:#111b2d;border-radius:10px;font-size:13px}.arrow{color:var(--blue);font-size:20px}
+.upload{display:inline-flex;align-items:center;gap:8px;background:#245487;color:white;border:0;padding:11px 16px;border-radius:11px;font-weight:700;cursor:pointer}.upload input{display:none}button{cursor:pointer;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--txt);padding:9px 13px;font-weight:650}button:hover{border-color:var(--blue)}button.primary{background:#245487;border-color:#397cbb}
+.toprow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.imagebox{background:#080d17;border:1px solid #26364f;border-radius:13px;padding:10px;min-width:0}.imagebox canvas{display:block;width:100%;height:auto;max-height:440px;object-fit:contain;border-radius:8px;background:#05080d}.imagecap{display:flex;justify-content:space-between;gap:8px;margin:0 2px 8px;font-size:13px;font-weight:700}.tag{color:var(--blue)}.images{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.stephead{display:flex;gap:13px;align-items:flex-start;margin-bottom:15px}.num{flex:0 0 38px;height:38px;border-radius:12px;background:#21466d;color:#cce7ff;display:grid;place-items:center;font-weight:800}.stepmeta{flex:1}.stepmeta p{margin:3px 0 0;color:var(--muted)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}.box{background:#0c1627;border:1px solid var(--line);border-radius:13px;padding:15px;min-width:0}.formula{font:17px/1.8 Cambria,Georgia,serif;color:#f4f7ff;background:#091321;border:1px solid #263951;border-radius:10px;padding:12px;overflow-wrap:anywhere}.explain{color:var(--muted);font-size:13px;margin:9px 0 0}
+.control{display:grid;grid-template-columns:145px 1fr 65px;gap:10px;align-items:center;margin:13px 0}.control label{font-size:13px;color:#c7d4e7}.control input{width:100%;accent-color:var(--blue)}output{text-align:right;color:var(--blue);font-variant-numeric:tabular-nums}
+canvas.graph{width:100%;max-width:100%;height:auto;background:#081321;border:1px solid var(--line);border-radius:10px}
+.stats{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}.stat{font-size:12px;color:var(--muted);background:#0b1525;padding:7px 10px;border-radius:8px}.stat b{color:var(--txt)}
+details{margin-top:12px}summary{cursor:pointer;color:var(--blue);font-weight:650}.warning{border-left:3px solid var(--amber);padding:9px 12px;background:#2a2418;border-radius:0 8px 8px 0;color:#e9d5a8;font-size:13px;margin-top:12px}
+.status{font-size:12px;color:var(--green)}.stage-label{font-size:12px;color:var(--muted);margin-top:5px}
+@media(max-width:760px){main{padding:22px 12px 50px}.panel{padding:14px}.cols,.images{grid-template-columns:1fr}.control{grid-template-columns:112px 1fr 54px}.pipeline{gap:5px}.pill{font-size:11px;padding:7px}}
+</style></head>
+<body><main>
+<h1>Low-Light Image Enhancement</h1>
+<p class="intro">Phòng thí nghiệm trực quan: đưa ảnh gốc vào, sau đó theo dõi ảnh đi qua từng bước từ trên xuống. Mỗi bước có phương trình, tham số mặc định có thể chỉnh và ảnh đầu ra riêng.</p>
+<p><a href="/" style="color:var(--blue)">← Quay lại demo và kết quả YOLO</a></p>
+<div class="pipeline"><span class="pill">B0 · Ảnh gốc</span><span class="arrow">↓</span><span class="pill">B1 · Gamma</span><span class="arrow">↓</span><span class="pill">B2 · CLAHE trên Y</span><span class="arrow">↓</span><span class="pill">B3 · Denoise + Unsharp</span></div>
+
+<section class="panel" id="inputPanel">
+ <div class="stephead"><div class="num">B0</div><div class="stepmeta"><h2>Input ảnh gốc</h2><p>Chọn ảnh thiếu sáng muốn thử nghiệm. Ảnh sẽ được resize tối đa 720 px cạnh dài để demo chạy mượt.</p></div></div>
+ <div class="toprow"><label class="upload">＋ Chọn ảnh gốc<input id="file" type="file" accept="image/*"></label><button id="demo">Dùng ảnh demo</button><span class="status" id="status">Đang dùng ảnh demo</span></div>
+ <div class="imagebox" style="margin-top:14px"><div class="imagecap"><span>INPUT · B0</span><span class="tag" id="size">—</span></div><canvas id="b0" width="720" height="405"></canvas></div>
+</section>
+
+<section class="panel" id="gammaPanel">
+ <div class="stephead"><div class="num">01</div><div class="stepmeta"><h2>Gamma Correction · Nâng vùng tối</h2><p>Điều chỉnh độ sáng phi tuyến tính trên từng pixel.</p></div></div>
+ <div class="cols">
+  <div class="box"><h3>Phương trình</h3><div class="formula">s = r<sup>γ</sup><br>Y<sub>out</sub> = 255 × (Y<sub>in</sub>/255)<sup>γ</sup></div><p class="explain">r = Yin/255 là pixel chuẩn hóa [0,1]. γ &lt; 1 làm sáng; γ = 1 giữ nguyên; γ &gt; 1 làm tối.</p>
+   <div class="control"><label for="gamma">Gamma (γ)</label><input id="gamma" type="range" min=".2" max="2.5" step=".05" value=".6"><output id="gammaV">0.60</output></div>
+   <div class="stats"><span class="stat">Ví dụ: 64 → <b id="gammaExample">—</b></span><span class="stat">Y trung bình: <b id="mean1">—</b></span></div>
+  </div>
+  <div class="box"><h3>Đồ thị biến đổi Gamma</h3><canvas class="graph" id="gammaGraph" width="500" height="300"></canvas><p class="explain">Đường chéo nét đứt là y = x (không đổi). Đường xanh là hàm Gamma đang chọn.</p></div>
+ </div>
+ <div class="images"><div class="imagebox"><div class="imagecap">BEFORE <span class="tag">B0 · Original</span></div><canvas id="gBefore"></canvas></div><div class="imagebox"><div class="imagecap">AFTER <span class="tag">B1 · Gamma</span></div><canvas id="b1"></canvas></div></div>
+</section>
+
+<section class="panel" id="clahePanel">
+ <div class="stephead"><div class="num">02</div><div class="stepmeta"><h2>CLAHE trên kênh Y · Tăng tương phản cục bộ</h2><p>Chia ảnh thành các tile, cân bằng Histogram từng vùng, giới hạn mức khuếch đại rồi nội suy để chuyển tiếp mượt.</p></div></div>
+ <div class="cols">
+  <div class="box"><h3>Phương trình / ý tưởng</h3><div class="formula">YCrCb = Convert(RGB)<br>Y′ = CLAHE(Y)<br>RGB′ = Convert(Y′, Cr, Cb)</div><p class="explain">Y là độ sáng; Cr và Cb chứa thông tin màu. Chỉ cân bằng Y để hạn chế làm lệch màu. CLAHE dùng CDF của Histogram đã clipping để ánh xạ mức sáng.</p>
+   <div class="control"><label for="clip">Clip Limit</label><input id="clip" type="range" min=".5" max="5" step=".1" value="2"><output id="clipV">2.0</output></div>
+   <div class="control"><label for="tiles">Tile grid</label><input id="tiles" type="range" min="2" max="12" step="1" value="8"><output id="tilesV">8 × 8</output></div>
+   <div class="stats"><span class="stat">Y trung bình: <b id="mean2">—</b></span><span class="stat">Số vùng: <b id="tileCount">64</b></span></div>
+  </div>
+  <div class="box"><h3>CLAHE diễn ra trong từng vùng</h3><canvas class="graph" id="tileGraph" width="500" height="300"></canvas><p class="explain">Minh họa lưới tile. Mỗi ô có Histogram riêng; Clip Limit hạn chế cột Histogram quá cao, sau đó nội suy giữa các ô lân cận.</p></div>
+ </div>
+ <div class="images"><div class="imagebox"><div class="imagecap">BEFORE <span class="tag">B1 · Gamma</span></div><canvas id="cBefore"></canvas></div><div class="imagebox"><div class="imagecap">AFTER <span class="tag">B2 · CLAHE</span></div><canvas id="b2"></canvas></div></div>
+</section>
+
+<section class="panel" id="denoisePanel">
+ <div class="stephead"><div class="num">03</div><div class="stepmeta"><h2>Denoising · Khử nhiễu</h2><p>Prototype dùng Bilateral Filter: làm mượt trong vùng tương tự nhưng hạn chế trộn qua đường biên.</p></div></div>
+ <div class="cols">
+  <div class="box"><h3>Phương trình Bilateral</h3><div class="formula">I′(p) = [Σ<sub>q∈Ω</sub> w(p,q)I(q)] / [Σ<sub>q∈Ω</sub> w(p,q)]<br>w = exp(−‖p−q‖²/2σ<sub>s</sub>² − ‖I(p)−I(q)‖²/2σ<sub>c</sub>²)</div><p class="explain">Trọng số w kết hợp khoảng cách không gian (σs) và độ khác biệt màu (σc). Pixel gần và giống màu có ảnh hưởng lớn hơn.</p>
+   <div class="control"><label for="diam">Diameter (d)</label><input id="diam" type="range" min="1" max="7" step="2" value="3"><output id="diamV">3</output></div>
+   <div class="control"><label for="sc">Sigma Color</label><input id="sc" type="range" min="5" max="100" step="5" value="35"><output id="scV">35</output></div>
+   <div class="control"><label for="ss">Sigma Space</label><input id="ss" type="range" min="5" max="100" step="5" value="35"><output id="ssV">35</output></div>
+   <div class="stats"><span class="stat">Y trung bình: <b id="meanD">—</b></span></div>
+  </div>
+  <div class="box"><h3>Trực giác về trọng số</h3><canvas class="graph" id="bilateralGraph" width="500" height="300"></canvas><p class="explain">Pixel lân cận càng xa hoặc càng khác màu thì trọng số càng nhỏ. Vì thế bộ lọc có thể giảm nhiễu mà vẫn giữ biên tốt hơn làm mờ trung bình đơn giản.</p></div>
+ </div>
+ <div class="images"><div class="imagebox"><div class="imagecap">BEFORE <span class="tag">B2 · CLAHE</span></div><canvas id="dBefore"></canvas></div><div class="imagebox"><div class="imagecap">AFTER <span class="tag">B2 · Denoised</span></div><canvas id="denoised"></canvas></div></div>
+</section>
+
+<section class="panel" id="unsharpPanel">
+ <div class="stephead"><div class="num">04</div><div class="stepmeta"><h2>Unsharp Mask · Tăng cường độ sắc nét</h2><p>Lấy ảnh gốc trừ ảnh Gaussian Blur để tách phần chi tiết, rồi cộng phần chi tiết trở lại.</p></div></div>
+ <div class="cols">
+  <div class="box"><h3>Ba bước và phương trình</h3><div class="formula">B = G<sub>σ</sub> * I<br>D = I − B<br>I<sub>out</sub> = I + λD</div><p class="explain">B: ảnh mờ; D: phần dư gồm đường biên, chi tiết nhỏ và cả nhiễu còn sót; λ: cường độ tăng nét; σ: mức làm mờ Gaussian.</p>
+   <div class="control"><label for="amount">Lambda (λ)</label><input id="amount" type="range" min="0" max="2.5" step=".1" value="1.0"><output id="amountV">1.0</output></div>
+   <div class="control"><label for="sigma">Sigma (σ)</label><input id="sigma" type="range" min=".4" max="3" step=".1" value="1.2"><output id="sigmaV">1.2</output></div>
+   <div class="stats"><span class="stat">Y trung bình: <b id="mean3">—</b></span><span class="stat">Output: <b>B3</b></span></div>
+   <div class="warning">Tăng λ quá cao có thể tạo halo (viền sáng/tối giả) và khuếch đại nhiễu còn sót lại. Unsharp không khôi phục thông tin đã mất.</div>
+  </div>
+  <div class="box"><h3>Phần dư được cộng trở lại</h3><canvas class="graph" id="unsharpGraph" width="500" height="300"></canvas><p class="explain">Minh họa tại một đường biên: ảnh gốc và ảnh blur khác nhau; Unsharp tăng sự khác biệt này để biên trông rõ hơn.</p></div>
+ </div>
+ <div class="images"><div class="imagebox"><div class="imagecap">BEFORE <span class="tag">B2 · Denoised</span></div><canvas id="uBefore"></canvas></div><div class="imagebox"><div class="imagecap">AFTER <span class="tag">B3 · Final</span></div><canvas id="b3"></canvas></div></div>
+</section>
+<div class="panel"><h2>Pipeline hoàn tất</h2><p class="muted">B0 → Gamma → CLAHE(Y) → Bilateral Denoising → Unsharp Mask → B3. Ảnh B3 là ảnh đầu vào đã tiền xử lý để đưa sang YOLO.</p><div class="imagebox"><div class="imagecap">FINAL OUTPUT · B3</div><canvas id="final"></canvas></div><p class="explain">Để đánh giá khoa học, cần chạy cùng detector, cùng weights và cùng inference settings trên B0 và B3; ảnh nhìn sáng/đẹp hơn không tự động đồng nghĩa mAP hoặc Recall tăng.</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), canvases=['b0','gBefore','b1','cBefore','b2','dBefore','denoised','uBefore','b3','final'];
+let source=null, stages={};
+function put(id,im){let c=$(id);c.width=im.width;c.height=im.height;c.getContext('2d').putImageData(im,0,0)}
+function mean(im){let s=0;for(let i=0;i<im.data.length;i+=4)s+=.299*im.data[i]+.587*im.data[i+1]+.114*im.data[i+2];return(s/(im.width*im.height)).toFixed(1)}
+function gamma(im,g){let o=new ImageData(new Uint8ClampedArray(im.data),im.width,im.height);for(let i=0;i<o.data.length;i+=4)for(let k=0;k<3;k++)o.data[i+k]=255*Math.pow(im.data[i+k]/255,g);return o}
+function clahe(im,clip,n){let w=im.width,h=im.height,out=new ImageData(new Uint8ClampedArray(im.data),w,h),tw=Math.ceil(w/n),th=Math.ceil(h/n),maps=[];
+ for(let ty=0;ty<n;ty++){maps[ty]=[];for(let tx=0;tx<n;tx++){let hist=new Array(256).fill(0),x0=tx*tw,y0=ty*th,x1=Math.min(w,x0+tw),y1=Math.min(h,y0+th),count=(x1-x0)*(y1-y0);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){let p=(y*w+x)*4,Y=Math.round(.299*im.data[p]+.587*im.data[p+1]+.114*im.data[p+2]);hist[Y]++}let limit=Math.max(1,Math.floor(clip*count/256)),ex=0;for(let k=0;k<256;k++)if(hist[k]>limit){ex+=hist[k]-limit;hist[k]=limit}let each=Math.floor(ex/256);for(let k=0;k<256;k++)hist[k]+=each;for(let k=0;k<ex%256;k++)hist[k]++;let cdf=[],sum=0;for(let k=0;k<256;k++){sum+=hist[k];cdf[k]=Math.min(255,Math.round(sum*255/count))}maps[ty][tx]=cdf}}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=(y*w+x)*4,Y=Math.round(.299*im.data[p]+.587*im.data[p+1]+.114*im.data[p+2]),tx=Math.min(n-1,Math.floor(x/tw)),ty=Math.min(n-1,Math.floor(y/th)),ny=maps[ty][tx][Y],ratio=Y>1?ny/Y:1;for(let k=0;k<3;k++)out.data[p+k]=Math.max(0,Math.min(255,im.data[p+k]*ratio))}return out}
+function bilateral(im,d,sc,ss){let w=im.width,h=im.height,src=im.data,out=new ImageData(new Uint8ClampedArray(src),w,h),r=Math.max(1,Math.floor(d/2)),sc2=2*sc*sc,ss2=2*ss*ss;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=(y*w+x)*4,s=[0,0,0],ws=0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){let xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;let q=(yy*w+xx)*4,dist=dx*dx+dy*dy,diff=(src[p]-src[q])**2+(src[p+1]-src[q+1])**2+(src[p+2]-src[q+2])**2,wt=Math.exp(-dist/ss2-diff/sc2);ws+=wt;for(let k=0;k<3;k++)s[k]+=src[q+k]*wt}for(let k=0;k<3;k++)out.data[p+k]=s[k]/ws}return out}
+function unsharp(im,a,sigma){let w=im.width,h=im.height,src=im.data,blur=new Float32Array(src.length),r=Math.max(1,Math.ceil(2*sigma)),kern=[],sum=0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){let z=Math.exp(-(dx*dx+dy*dy)/(2*sigma*sigma));kern.push([dx,dy,z]);sum+=z}kern.forEach(k=>k[2]/=sum);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=(y*w+x)*4;for(let k=0;k<3;k++){let v=0;for(let [dx,dy,z] of kern){let xx=Math.max(0,Math.min(w-1,x+dx)),yy=Math.max(0,Math.min(h-1,y+dy));v+=src[(yy*w+xx)*4+k]*z}blur[p+k]=v}}let out=new ImageData(new Uint8ClampedArray(src),w,h);for(let i=0;i<src.length;i+=4)for(let k=0;k<3;k++)out.data[i+k]=Math.max(0,Math.min(255,src[i+k]+a*(src[i+k]-blur[i+k])));return out}
+function graphGamma(){let c=$('gammaGraph'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.strokeStyle='#293b54';x.lineWidth=1;for(let i=0;i<=4;i++){let xx=35+i*(w-55)/4,yy=h-30-i*(h-55)/4;x.beginPath();x.moveTo(xx,12);x.lineTo(xx,h-30);x.stroke();x.beginPath();x.moveTo(35,yy);x.lineTo(w-15,yy);x.stroke()}x.strokeStyle='#72849c';x.setLineDash([6,5]);x.beginPath();x.moveTo(35,h-30);x.lineTo(w-15,12);x.stroke();x.setLineDash([]);let g=+$('gamma').value;x.strokeStyle='#75baff';x.lineWidth=4;x.beginPath();for(let i=0;i<=100;i++){let r=i/100,s=Math.pow(r,g),xx=35+r*(w-55),yy=h-30-s*(h-55);i?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.stroke();x.fillStyle='#9aabc3';x.font='13px sans-serif';x.fillText('Input r',w/2,h-7);x.fillText('Output s',5,15);x.fillStyle='#75baff';x.fillText('γ = '+g.toFixed(2),w-100,28)}
+function tileGraph(){let c=$('tileGraph'),x=c.getContext('2d'),w=c.width,h=c.height,n=+$('tiles').value;x.clearRect(0,0,w,h);x.strokeStyle='#75baff';x.lineWidth=1.3;for(let i=0;i<=n;i++){let xx=25+i*(w-50)/n,yy=20+i*(h-45)/n;x.beginPath();x.moveTo(xx,20);x.lineTo(xx,h-25);x.stroke();x.beginPath();x.moveTo(25,yy);x.lineTo(w-25,yy);x.stroke()}x.fillStyle='#a9bdd5';x.font='14px sans-serif';x.fillText(n+' × '+n+' tiles',35,17);x.fillText('Mỗi tile có Histogram riêng',35,h-7)}
+function bilateralGraph(){let c=$('bilateralGraph'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.strokeStyle='#31445e';x.beginPath();x.moveTo(35,h-30);x.lineTo(w-15,h-30);x.moveTo(35,15);x.lineTo(35,h-30);x.stroke();let sc=+$('sc').value,ss=+$('ss').value;x.strokeStyle='#75baff';x.lineWidth=3;x.beginPath();for(let i=0;i<=100;i++){let d=i/100*3,z=Math.exp(-(d*d)/(2*(ss/35)**2));let xx=35+i*(w-55)/100,yy=h-30-z*(h-55);i?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.stroke();x.fillStyle='#a9bdd5';x.font='13px sans-serif';x.fillText('Khoảng cách / khác biệt tăng →',45,h-7);x.fillText('Trọng số',5,15)}
+function unsharpGraph(){let c=$('unsharpGraph'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);let a=+$('amount').value;x.strokeStyle='#31445e';x.beginPath();x.moveTo(25,h-30);x.lineTo(w-15,h-30);x.moveTo(25,15);x.lineTo(25,h-30);x.stroke();function curve(color,fn){x.strokeStyle=color;x.lineWidth=3;x.beginPath();for(let i=0;i<=100;i++){let t=i/100,v=fn(t),xx=25+t*(w-45),yy=h-30-v*(h-55);i?x.lineTo(xx,yy):x.moveTo(xx,yy)}x.stroke()}curve('#8192a8',t=>.5+.25*Math.tanh((t-.5)*18));curve('#75baff',t=>Math.max(0,Math.min(1,.5+(1+a*.5)*.25*Math.tanh((t-.5)*18))));x.fillStyle='#a9bdd5';x.font='13px sans-serif';x.fillText('Đường biên trước / sau tăng nét',35,h-7)}
+function process(){let g=+$('gamma').value,cl=+$('clip').value,n=+$('tiles').value,d=+$('diam').value,sc=+$('sc').value,ss=+$('ss').value,a=+$('amount').value,s=+$('sigma').value;stages.b1=gamma(source,g);stages.b2=clahe(stages.b1,cl,n);stages.denoised=bilateral(stages.b2,d,sc,ss);stages.b3=unsharp(stages.denoised,a,s);put('b0',source);put('gBefore',source);put('b1',stages.b1);put('cBefore',stages.b1);put('b2',stages.b2);put('dBefore',stages.b2);put('denoised',stages.denoised);put('uBefore',stages.denoised);put('b3',stages.b3);put('final',stages.b3);
+ $('mean1').textContent=mean(stages.b1);$('mean2').textContent=mean(stages.b2);$('meanD').textContent=mean(stages.denoised);$('mean3').textContent=mean(stages.b3);$('gammaExample').textContent=Math.round(255*Math.pow(64/255,g));$('tileCount').textContent=n*n;graphGamma();tileGraph();bilateralGraph();unsharpGraph()}
+function demoImage(){let c=document.createElement('canvas');c.width=720;c.height=405;let x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,405);g.addColorStop(0,'#080e19');g.addColorStop(1,'#252a30');x.fillStyle=g;x.fillRect(0,0,720,405);for(let i=0;i<11;i++){let xx=i*68,hh=90+(i*37)%110;x.fillStyle='#111c29';x.fillRect(xx,220-hh+100,55,hh);for(let j=0;j<6;j++){x.fillStyle='rgba(210,170,95,.23)';x.fillRect(xx+8+j%3*14,240+Math.floor(j/3)*20,5,8)}}x.fillStyle='#1b222b';x.beginPath();x.moveTo(0,275);x.lineTo(720,270);x.lineTo(720,405);x.lineTo(0,405);x.fill();x.fillStyle='#273541';x.fillRect(390,300,180,52);x.fillStyle='#344b58';x.fillRect(430,275,95,30);x.fillStyle='#070a0e';for(let xx of [425,535]){x.beginPath();x.arc(xx,352,16,0,7);x.fill()}x.fillStyle='#171d25';x.beginPath();x.arc(260,250,11,0,7);x.fill();x.fillRect(251,262,18,52);x.strokeStyle='#171d25';x.lineWidth=8;x.beginPath();x.moveTo(256,310);x.lineTo(245,360);x.moveTo(265,310);x.lineTo(278,360);x.stroke();let im=x.getImageData(0,0,720,405);for(let i=0;i<im.data.length;i+=4){let n=(Math.random()-.5)*9;for(let k=0;k<3;k++)im.data[i+k]+=n}return im}
+function load(im,label){source=new ImageData(new Uint8ClampedArray(im.data),im.width,im.height);$('size').textContent=im.width+' × '+im.height;$('status').textContent=label;process()}
+['gamma','clip','tiles','diam','sc','ss','amount','sigma'].forEach(id=>$(id).addEventListener('input',()=>{$(id+'V').textContent=id==='tiles'?$(id).value+' × '+$(id).value:(+$(id).value).toFixed(id==='gamma'||id==='clip'||id==='amount'||id==='sigma'?2:0);process()}));
+$('file').addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let img=new Image();img.onload=()=>{let scale=Math.min(1,720/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);load(c.getContext('2d').getImageData(0,0,c.width,c.height),'Đã tải: '+f.name)};img.src=URL.createObjectURL(f)});
+$('demo').onclick=()=>load(demoImage(),'Đang dùng ảnh demo');
+load(demoImage(),'Đang dùng ảnh demo');
+</script></body></html>

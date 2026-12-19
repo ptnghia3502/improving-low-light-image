@@ -277,6 +277,18 @@ class TestSimulationDSPDiagnosticsAndConfig(unittest.TestCase):
 
 
 class TestFlaskAppRoutes(unittest.TestCase):
+    def test_prototype_routes_are_served_by_flask_app(self) -> None:
+        client = web_app.app.test_client()
+
+        r_short = client.get("/prototype")
+        r_full = client.get("/prototype/low_light_processing_lab.html")
+        r_missing = client.get("/prototype/missing.html")
+
+        self.assertEqual(r_short.status_code, 200)
+        self.assertEqual(r_full.status_code, 200)
+        self.assertEqual(r_missing.status_code, 404)
+        self.assertIn(b"Low-Light Image Enhancement", r_short.data)
+
     def test_samples_and_research_route_with_mocked_detector(self) -> None:
         client = web_app.app.test_client()
 

@@ -27,6 +27,11 @@ Mở `http://127.0.0.1:5000`:
 - Demo dùng NMS không phân lớp (`agnostic_nms`) để một vật thể không bị đếm hai lần dưới hai nhãn (ví dụ `car` và `truck`); thực nghiệm batch tính mAP vẫn dùng NMS theo lớp như chuẩn COCO.
 - Có thể đặt biến môi trường `DEMO_IMGSZ` để thử kích thước suy luận khác mà không sửa `configs/experiment.json`.
 
+Prototype xử lý từng bước được phục vụ bởi cùng Flask server tại:
+
+- `http://127.0.0.1:5000/prototype`
+- `http://127.0.0.1:5000/prototype/low_light_processing_lab.html`
+
 ## Chạy Thực nghiệm Batch (`SYN` & `ExDark`)
 
 1. **Tạo `manifest.jsonl` có tái lập** (tự động chia split theo `source_id` trước khi sinh biến thể để tránh rò rỉ dữ liệu):
